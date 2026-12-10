@@ -1,0 +1,51 @@
+# IoT_wsn_05 装配清单 —— ThingsCloud MQTT（传感器上报 + 执行器命令控制）
+#
+# 一行一个组件，'#' 之后是注释。
+# 清单即真相：这里没有的组件，固件里就没有它的代码、符号和 msh 命令。
+#
+# 本固件的完整能力构成：
+#   net_port          WiFi 数据面：帧分发（独占 sta_netif_rx）、发送、L3 信息通道
+#   net_sta           STA：关联 → DHCP → ARP → UP（写 L3 供 mqtt_client 组帧）
+#   mqtt_client       帧级 TCP + MQTT（向 net_port 注册 TCP 消费者）
+#
+#   传感器（走 attributes 属性上报）：
+#   sensor_ldr        光敏 -> visible_light (lux)
+#   sensor_dht11      温湿度 -> temperature (℃) / humidity (%)
+#   sensor_chip_temp  芯片结温 -> chip_temp (℃)
+#   sensor_pir        人体红外 -> event/report/1000 motionDetected
+#
+#   执行器（走 command/send/+ 命令下发）：
+#   actuator_servo    舵机 SG90 (GPIO15)  <- control_servo.angle
+#   actuator_relay    继电器 (GPIO10)      <- control_relay.target_state
+#   actuator_fan      风扇 (GPIO20)        <- control_fan.speed
+#   actuator_ir       红外发射 (UART1)     <- control_ac.code（格力码表）
+#
+#   运行设施：
+#   run_log           串行化日志
+#   run_task          net_sta 的 worker 线程
+#   run_time          run_ms / run_elapsed / run_delay_ms
+#
+# 依赖关系（缺一即链接失败，报错会点名缺失符号）：
+#   net_sta     -> net_port, run_task, run_time, run_log
+#   mqtt_client -> net_port, run_log, run_time
+#
+# 互斥：本清单不含 net_ap / net_prov。若加入 net_ap，装配器会直接终止构建
+# 并报"单模式无 APSTA"——这是 R1 的强制手段，不是建议。
+
+net_port
+net_sta
+mqtt_client
+
+sensor_ldr
+sensor_dht11
+sensor_chip_temp
+sensor_pir
+
+actuator_servo
+actuator_relay
+actuator_fan
+actuator_ir
+
+run_log
+run_task
+run_time

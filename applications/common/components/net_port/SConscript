@@ -1,0 +1,23 @@
+# net_port 组件 —— WiFi 数据面端口（帧分发 + TX）
+#
+# 装配：清单写 net_port。它不是能独立使用的组件：
+#   - net_sta 依赖它（DHCP/ARP 都需要收帧、发帧）
+#   - mqtt_client 依赖它（TCP 收帧、发帧）
+# 所以清单里出现 net_sta 时，net_port 必须同时出现，否则链接报
+#   undefined reference to `sta_netif_rx' / `net_port_tx'。
+#
+# 为什么不自动传递依赖：装配器故意不猜——清单是唯一真相。
+# 漏了就在链接期失败，报错信息直接点名符号，比"自动补全但没人知道补了什么"更好排查。
+#
+# 独占符号：sta_netif_rx。BSP 的 drv_wifi.c 用弱符号分发下行帧，
+# 同一个固件里只能有一个强定义。任何其他组件都不得再定义它。
+
+from building import *
+
+cwd     = GetCurrentDir()
+src     = ['net_port.c']
+CPPPATH = [cwd, cwd + '/../../iface']
+
+group = DefineGroup('net_port', src, depend=['PKG_NET_PORT'], CPPPATH=CPPPATH)
+
+Return('group')

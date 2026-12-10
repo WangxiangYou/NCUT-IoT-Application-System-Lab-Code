@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>实验五工程结构说明 · ESP32-C6 / RT-Thread MQTT 上云</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --line:#e3e6ea; --ink:#1f2328; --ink2:#57606a;
+    --accent:#0b62d0; --accent-soft:#eaf2fd; --warn:#b45309; --warn-soft:#fef4e6;
+    --ok:#0f7b3f; --ok-soft:#e8f6ee; --mono:"JetBrains Mono",Consolas,"Courier New",monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:0 0 60px;background:var(--bg);color:var(--ink);
+    font:15px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+  header{background:linear-gradient(135deg,#0b3d91,#0b62d0);color:#fff;padding:34px 0 30px;margin-bottom:26px}
+  header h1{margin:0 0 6px;font-size:25px;letter-spacing:.3px}
+  header p{margin:0;opacity:.9;font-size:14px}
+  h2{font-size:18px;margin:34px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+  h3{font-size:15px;margin:20px 0 8px;color:var(--ink)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin-bottom:16px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:8px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+  .stat .k{font-size:12px;color:var(--ink2);letter-spacing:.4px}
+  .stat .v{font-size:21px;font-weight:700;margin-top:3px}
+  .stat .n{font-size:12px;color:var(--ink2);margin-top:2px}
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:8px 0}
+  th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+  th{background:#eef1f5;font-weight:600;color:var(--ink)}
+  tbody tr:nth-child(even){background:#fafbfc}
+  code{font-family:var(--mono);font-size:12.5px;background:#f0f2f5;padding:1px 5px;border-radius:4px}
+  pre{background:#0f1420;color:#d7e0ee;border-radius:9px;padding:16px 18px;overflow-x:auto;
+    font-family:var(--mono);font-size:12.5px;line-height:1.6}
+  pre .c{color:#7d8ea8} pre .d{color:#9fd4ff} pre .f{color:#ffd08a}
+  .layers{display:flex;flex-direction:column;gap:9px}
+  .layer{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:12px 16px;display:flex;gap:16px;align-items:center}
+  .layer .tag{flex:0 0 132px;font-weight:700;font-size:13px;color:#fff;background:var(--accent);
+    border-radius:6px;padding:5px 10px;text-align:center}
+  .layer.l2 .tag{background:#0f7b3f}.layer.l3 .tag{background:#8b5cf6}.layer.l4 .tag{background:#b45309}
+  .layer .desc{flex:1;font-size:13.5px}
+  .flow{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .flow .col{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:15px 17px}
+  .flow h4{margin:0 0 10px;font-size:14px}
+  .step{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-bottom:1px dashed var(--line)}
+  .step:last-child{border-bottom:none}
+  .step .n{flex:0 0 22px;height:22px;border-radius:50%;background:var(--accent-soft);color:var(--accent);
+    font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+  .tag-pill{display:inline-block;font-size:11.5px;padding:2px 8px;border-radius:10px;margin-right:5px}
+  .p-up{background:var(--ok-soft);color:var(--ok)} .p-dn{background:var(--accent-soft);color:var(--accent)}
+  .p-w{background:var(--warn-soft);color:var(--warn)}
+  .note{background:var(--warn-soft);border-left:4px solid var(--warn);padding:11px 14px;border-radius:0 8px 8px 0;
+    font-size:13.5px;margin:12px 0}
+  .ok-note{background:var(--ok-soft);border-left:4px solid var(--ok);padding:11px 14px;border-radius:0 8px 8px 0;font-size:13.5px;margin:12px 0}
+  ul{margin:6px 0;padding-left:22px} li{margin:3px 0}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:860px){.flow,.two{grid-template-columns:1fr}.layer{flex-direction:column;align-items:stretch}}
+  footer{color:var(--ink2);font-size:12.5px;text-align:center;margin-top:34px}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>实验五工程结构说明</h1>
+  <p>MQTT 与云平台通信设计 · ESP32-C6 + RT-Thread 5.2.1 · 固件 <code>rtthread.bin</code> 847760 B @ 19:18</p>
+</div></header>
+
+<div class="wrap">
+
+<div class="stats">
+  <div class="stat"><div class="k">固件大小</div><div class="v">847,760 B</div><div class="n">Flash 3.27 % / DRAM 98.10 %</div></div>
+  <div class="stat"><div class="k">装配组件</div><div class="v">14</div><div class="n">由 components.list 唯一决定</div></div>
+  <div class="stat"><div class="k">硬件对象</div><div class="v">4 + 4</div><div class="n">传感器 4 路 / 执行器 4 路</div></div>
+  <div class="stat"><div class="k">线程</div><div class="v">2</div><div class="n">应用主线程 + net_sta worker</div></div>
+</div>
+
+<h2>一、整体分层</h2>
+<div class="layers">
+  <div class="layer"><div class="tag">应用层</div><div class="desc">
+    <code>applications/IoT_wsn_05/app_main.c</code> —— 唯一的业务文件。采集调度、命令分发、
+    JSON 组包、缓存补传、属性/事件上报，全部在这里。<b>不含任何硬件寄存器操作。</b></div></div>
+  <div class="layer l2"><div class="tag">组件层</div><div class="desc">
+    <code>applications/common/components/</code> —— 18 个可复用组件，按接口族划分。
+    本实验装配其中 <b>14 个</b>（见第三节）。组件只依赖接口，不依赖具体实验。</div></div>
+  <div class="layer l3"><div class="tag">接口层</div><div class="desc">
+    <code>applications/common/iface/</code> —— 12 个头文件，分三族：
+    <span class="tag-pill p-up">设备族</span><code>dev.h / dev_sensor.h / dev_actuator.h / dev_indicator.h / dev_net.h</code>；
+    <span class="tag-pill p-dn">运行族</span><code>run.h / run_log.h / run_task.h / run_time.h / run_ipc.h / run_cmd.h</code>；
+    <span class="tag-pill p-w">服务族</span><code>svc_mqtt.h</code>。应用层<b>只允许</b>包含这三族。</div></div>
+  <div class="layer l4"><div class="tag">驱动层</div><div class="desc">
+    <code>applications/common/driver/</code> —— 18 个文件，18 个外设的寄存器级实现
+    （DHT11 / LDR / HCSR501 / 舵机 / 继电器 / 风扇 / 红外 / RGB / 芯片温度 + 红外码表 <code>ac_codes.h</code>）。
+    驱动只被组件包装，<b>应用层不得直接 include</b>。</div></div>
+</div>
+
+<div class="note"><b>为什么要有"服务族"这个第三族？</b>设备族回答"有什么硬件、能干什么"，运行族回答"怎么跑"，
+而 MQTT 客户端两者都不是——它不碰引脚、也不建线程/IPTC，是跑在网络设备之上的应用协议。
+硬塞进任一族都会让该族的定义变模糊，所以单列。</div>
+
+<h2>二、目录结构</h2>
+<pre><span class="c">bsp/A__TDY_C6_master/</span>
+├── applications/
+│   ├── <span class="d">IoT_wsn_05/</span>                     <span class="c">← 本实验（唯一被编译的应用）</span>
+│   │   ├── app_main.c            <span class="c">业务主文件：采集/命令/缓存/上报</span>
+│   │   ├── components.list       <span class="c">装配清单 —— 固件组成的唯一来源</span>
+│   │   ├── 实验五报告.md          <span class="c">理论分析 + 思考题 13 问</span>
+│   │   ├── 实验五真机验证报告.md   <span class="c">全量日志与数据汇总</span>
+│   │   ├── 实验五踩坑报告.md       <span class="c">坑 56–63 复盘</span>
+│   │   └── 实验五对齐清单.md       <span class="c">手册条目对照</span>
+│   ├── <span class="d">common/</span>                        <span class="c">← 跨实验公共资产</span>
+│   │   ├── components/           <span class="c">18 个组件（net_port / net_sta / mqtt_client / …）</span>
+│   │   ├── iface/                <span class="c">12 个接口头文件（设备/运行/服务 三族）</span>
+│   │   ├── driver/               <span class="c">18 个外设驱动 + ac_codes.h 红外码表</span>
+│   │   ├── config/  thread/      <span class="c">配置与线程设施</span>
+│   │   └── ac_codes.h → driver/  <span class="c">格力空调 16 条预置码</span>
+│   ├── 01_blink_LED/ · Elementary_Experiments/   <span class="c">历史实验（当前不编译）</span>
+│   └── _archive_20261121/        <span class="c">组件化前的旧实现，保留作对照</span>
+├── drivers/                      <span class="c">BSP：wifi / gpio / uart / pwm / adc / spi / lcd</span>
+├── components/                   <span class="c">RT-Thread 5.2.1 上游组件（finsh / dfs / …）</span>
+├── kb/                           <span class="c">工程知识库（事实、坑、接口、内存、官方文档）</span>
+└── EXPERIMENT_NOTES.md           <span class="c">实验记录与坑全文</span></pre>
+
+<h2>三、组件清单与依赖</h2>
+<table>
+<thead><tr><th>组件</th><th>提供</th><th>依赖</th><th>职责</th></tr></thead>
+<tbody>
+<tr><td><code>net_port</code></td><td>—</td><td><code>run_log</code></td><td>WiFi 数据面：帧分发（独占 <code>sta_netif_rx</code>）、发送、L3 信息通道</td></tr>
+<tr><td><code>net_sta</code></td><td><code>dev_sta</code></td><td><code>net_port, run_task, run_time, run_log</code></td><td>STA：关联 → DHCP → ARP → UP，写 L3 供上层组帧</td></tr>
+<tr><td><code>mqtt_client</code></td><td>—</td><td><code>net_port, run_log, run_time</code></td><td>帧级 TCP + MQTT（自行实现握手/重传/keepalive）</td></tr>
+<tr><td><code>sensor_ldr</code></td><td><code>dev_ldr</code></td><td>—</td><td>光敏 → <code>visible_light</code> (lux)</td></tr>
+<tr><td><code>sensor_dht11</code></td><td><code>dev_dht11</code></td><td>—</td><td>温湿度 → <code>temperature</code> / <code>humidity</code></td></tr>
+<tr><td><code>sensor_chip_temp</code></td><td><code>dev_chip_temp</code></td><td>—</td><td>片内温度 → <code>chip_temp</code>（结温，非环境温度）</td></tr>
+<tr><td><code>sensor_pir</code></td><td><code>dev_pir</code></td><td>—</td><td>人体红外 → 事件 <code>motionDetected</code></td></tr>
+<tr><td><code>actuator_servo</code></td><td><code>dev_servo</code></td><td>—</td><td>舵机 SG90 (GPIO15) ← <code>control_servo.angle</code></td></tr>
+<tr><td><code>actuator_relay</code></td><td><code>dev_relay</code></td><td>—</td><td>继电器 (GPIO10) ← <code>control_relay.target_state</code></td></tr>
+<tr><td><code>actuator_fan</code></td><td><code>dev_fan</code></td><td>—</td><td>风扇 (GPIO20) ← <code>control_fan.speed</code></td></tr>
+<tr><td><code>actuator_ir</code></td><td><code>dev_ir</code></td><td>—</td><td>红外发射 (UART1) ← <code>control_ac.code</code></td></tr>
+<tr><td><code>run_log</code></td><td>—</td><td>—</td><td>串行化日志（跨线程安全）</td></tr>
+<tr><td><code>run_task</code></td><td>—</td><td>—</td><td>net_sta 的 worker 线程</td></tr>
+<tr><td><code>run_time</code></td><td>—</td><td>—</td><td><code>run_ms / run_elapsed / run_delay_ms</code></td></tr>
+</tbody></table>
+<div class="note"><b>装配清单即真相。</b><code>components.list</code> 里没有的组件，固件里就没有它的代码、
+符号和 msh 命令。清单中<b>不含</b> <code>net_ap</code> 与 <code>net_prov</code>——若加入
+<code>net_ap</code>，装配器会直接终止构建并报"单模式无 APSTA"，这是防止 STA/AP 弱符号互斥的强制手段。</div>
+
+<h2>四、数据流</h2>
+<div class="flow">
+  <div class="col">
+    <h4><span class="tag-pill p-up">上行</span>设备 → 云平台</h4>
+    <div class="step"><div class="n">1</div><div><code>sensor_read()</code> 读 LDR / DHT11 / 芯片温度</div></div>
+    <div class="step"><div class="n">2</div><div>5 个键合并为一条 JSON（平台按消息条数计额度）</div></div>
+    <div class="step"><div class="n">3</div><div><code>mqtt_publish("attributes", …)</code> → TCP → PUBLISH</div></div>
+    <div class="step"><div class="n">4</div><div>失败或离线 → 写入本地缓存，恢复后自动补发</div></div>
+    <div class="step"><div class="n">5</div><div>PIR 边沿 → 事件主题 <code>event/report/1000</code></div></div>
+  </div>
+  <div class="col">
+    <h4><span class="tag-pill p-dn">下行</span>云平台 → 设备</h4>
+    <div class="step"><div class="n">1</div><div>broker 转发到已订阅的 <code>command/send/+</code> 或 <code>attributes/push</code></div></div>
+    <div class="step"><div class="n">2</div><div><code>net_port</code> 收帧 → <code>mqtt_client</code> 按四元组匹配</div></div>
+    <div class="step"><div class="n">3</div><div>回调<b>只拷贝 + 置标志</b>，绝不在收帧上下文执行动作</div></div>
+    <div class="step"><div class="n">4</div><div>主循环取标志 → 手写 JSON 取值 → 分发执行器</div></div>
+    <div class="step"><div class="n">5</div><div>回 <code>command/reply/&lt;id&gt;</code>，平台可见执行结果</div></div>
+  </div>
+</div>
+<div class="ok-note"><b>两条下行主题必须分别订阅</b>——命令与属性下发在平台上是两个不同主题，
+只订一条的表现是"平台发了但设备毫无反应"，而不是解析失败。多主题订阅时 packet id 不能复用。</div>
+
+<h2>五、线程模型</h2>
+<table>
+<thead><tr><th>线程</th><th>优先级</th><th>栈</th><th>职责</th></tr></thead>
+<tbody>
+<tr><td><code>main</code>（应用）</td><td>10</td><td>16 KB</td><td>采集调度、命令执行、缓存补传、MQTT poll</td></tr>
+<tr><td><code>net_sta</code> worker</td><td>—</td><td>—</td><td>WiFi 关联 / DHCP / ARP 状态机</td></tr>
+</tbody></table>
+<p style="font-size:13.5px;color:var(--ink2);margin:8px 0">
+<b>MQTT 客户端不建线程。</b>connect / publish / poll 全部由应用主循环同步调用——目的是让"谁在什么时候
+访问网络"完全由 app 决定，而不是出现一条谁也说不清优先级的后台线程。代价是主循环一旦被阻塞
+（发布重试 15 s、DHT11 读取 3 s），下行命令时延就会同步变大。
+</p>
+
+<h2>六、引脚分配</h2>
+<table>
+<thead><tr><th>功能</th><th>引脚</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>光敏 LDR</td><td><code>GPIO5</code></td><td>ADC1_CH5</td></tr>
+<tr><td>PIR 人体红外</td><td><code>GPIO21</code></td><td>边沿触发 + 中断</td></tr>
+<tr><td>DHT11</td><td><code>GPIO2</code></td><td>DATA，需 10K 上拉至 3.3V（与 RT_BSP_SPI_MISO 复用）</td></tr>
+<tr><td>继电器</td><td><code>GPIO10</code></td><td>高电平吸合</td></tr>
+<tr><td>舵机 SG90</td><td><code>GPIO15</code></td><td>PWM 脉宽控制角度</td></tr>
+<tr><td>风扇</td><td><code>GPIO20</code></td><td>PWM 调速</td></tr>
+<tr><td>红外发射</td><td><code>UART1 (18/19)</code></td><td>发格力空调预置码</td></tr>
+<tr><td>调试串口</td><td><code>UART0 (16/17)</code></td><td>控制台 115200</td></tr>
+<tr><td>板载 LED / RGB</td><td><code>GPIO1 / GPIO8</code></td><td>—</td></tr>
+<tr><td>BSP PWM</td><td><code>GPIO22</code></td><td>—</td></tr>
+</tbody></table>
+<p style="font-size:13.5px;color:var(--ink2);margin:8px 0">8 个业务驱动之间无重复脚。改引脚只需改对应
+<code>.h</code> 的宏，但<b>必须同步</b> <code>common/wsn_drivers.h</code> 资源表与设计文档。</p>
+
+<h2>七、构建与配置</h2>
+<table>
+<thead><tr><th>项</th><th>值</th></tr></thead>
+<tbody>
+<tr><td>应用开关</td><td><code>using_app_IoT_wsn_05_MQTT=1</code>，其余全部置 0</td></tr>
+<tr><td>构建命令</td><td><code>scons -j8</code>（在 WSL <code>Ubuntu-RTT-C6</code> 中，工具链 <code>riscv32-esp-elf</code>）</td></tr>
+<tr><td>产物</td><td><code>rtthread.bin</code> / <code>rtthread.elf</code> / <code>rtthread.map</code></td></tr>
+<tr><td>知识库自检</td><td><code>python3 kb/tools/check_kb.py</code> —— 校验代码与 kb 一致性</td></tr>
+<tr><td>静态探针</td><td><code>python3 kb/tools/probe_a.py --no-build</code> —— 符号与内存变化回归</td></tr>
+<tr><td>规则文档</td><td><code>.workbuddy/skills/rtt-c6-dev-rules/SKILL.md</code> —— 开工流程、提问规则、红线</td></tr>
+</tbody></table>
+
+<footer>实验五 · MQTT 与云平台通信设计　|　固件 847760 B @ 2026-11-21 19:18　|　DRAM 443536 / 452112 B (98.10 %)</footer>
+</div>
+</body>
+</html>

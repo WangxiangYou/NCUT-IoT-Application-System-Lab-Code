@@ -1,0 +1,16 @@
+# sensor_dht11 组件 —— 温湿度
+#
+# 装配：清单写 sensor_dht11。
+# 驱动 drv_dht11.c 现阶段由固件 src 提供，理由见 sensor_ldr/SConscript
+# 顶部关于 multiple definition 的说明。
+# 注意：单次读取最坏约 3 s，装配方必须放在低优先级线程或主循环里调用。
+
+from building import *
+
+cwd     = GetCurrentDir()
+src     = ['sensor_dht11.c']
+CPPPATH = [cwd, cwd + '/../../iface', cwd + '/../../driver']
+
+group = DefineGroup('sensor_dht11', src, depend=['PKG_SENSOR_DHT11'], CPPPATH=CPPPATH)
+
+Return('group')

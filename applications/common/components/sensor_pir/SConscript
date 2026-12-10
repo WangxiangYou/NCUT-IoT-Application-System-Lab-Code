@@ -1,0 +1,16 @@
+# sensor_pir 组件 —— 人体红外
+#
+# 装配：清单写 sensor_pir。
+# 驱动 drv_hcsr501.c 现阶段由固件 src 提供，理由见 sensor_ldr/SConscript
+# 顶部关于 multiple definition 的说明。
+# 驱动内部在中断里计边沿，本组件只读电平与计数，不阻塞。
+
+from building import *
+
+cwd     = GetCurrentDir()
+src     = ['sensor_pir.c']
+CPPPATH = [cwd, cwd + '/../../iface', cwd + '/../../driver']
+
+group = DefineGroup('sensor_pir', src, depend=['PKG_SENSOR_PIR'], CPPPATH=CPPPATH)
+
+Return('group')

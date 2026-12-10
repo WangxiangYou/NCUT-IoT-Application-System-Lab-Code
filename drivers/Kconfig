@@ -1,0 +1,235 @@
+
+config SOC_ESPRESSIF
+    bool 
+
+config SOC_ESP32_C6
+    bool
+    select SOC_ESPRESSIF
+    select RT_USING_COMPONENTS_INIT
+    select RT_USING_USER_MAIN
+    select PKG_USING_ESP_IDF
+    select PKG_USING_FREERTOS_WRAPPER
+    select PKG_FREERTOS_USING_CONFIG_H
+    default y
+
+menu "Hardware Drivers Config"
+
+choice
+    prompt "Select BSP board "
+    default BSP_BOARD_LUATOS_ESP32C6
+
+    config BSP_BOARD_LUATOS_ESP32C6
+        bool "LUATOS ESP32C6 board"
+
+    config BSP_BOARD_HX_EXP32C6
+        bool "HONGXU ESP32C6 board"    
+endchoice
+
+menu "Onboard Peripheral Drivers"
+    config RT_BSP_LED_PIN
+        int "LED GPIO PIN SET"
+        default 1 if BSP_BOARD_LUATOS_ESP32C6
+        default 1 if BSP_BOARD_HX_EXP32C6
+        depends on BSP_USING_GPIO
+
+    config RT_BSP_UART_PORT
+        int "UART PORT SET"
+        default 0
+        depends on BSP_USING_UART
+
+    config RT_BSP_UART_TX_PIN
+        int "UART TX PIN SET"
+        default 16 if BSP_BOARD_LUATOS_ESP32C6
+        depends on BSP_USING_UART
+
+    config RT_BSP_UART_RX_PIN
+        int "UART RX PIN SET"
+        default 17 if BSP_BOARD_LUATOS_ESP32C6
+        depends on BSP_USING_UART
+
+endmenu
+
+menu "SPI Drivers"
+    config RT_BSP_SPI_BUS
+        int "SPI BUS SET"
+        default 1 
+        depends on BSP_USING_SPI
+
+    config RT_BSP_SPI_MOSI
+        int "SPI MOSI SET"
+        default 7
+        depends on BSP_USING_SPI
+
+    config RT_BSP_SPI_MISO
+        int "SPI MISO SET"
+        default 2
+        depends on BSP_USING_SPI
+
+    config RT_BSP_SPI_CLK
+        int "SPI CLK SET"
+        default 6
+        depends on BSP_USING_SPI
+
+    config RT_BSP_SPI_CS
+        int "SPI CS SET"
+        default 3
+        depends on BSP_USING_SPI    
+
+    config RT_BSP_SPI_DC
+        int "SPI DC SET"
+        default 11
+        depends on BSP_USING_SPI  
+
+    config RT_BSP_SPI_RES
+        int "SPI RES SET"
+        default 10
+        depends on BSP_USING_SPI          
+
+endmenu
+
+#第二条spi总线配置
+menu "SPI1 Drivers"
+    config RT_BSP_SPI1_BUS
+        int "SPI1 BUS SET"
+        default 2 
+        depends on BSP_USING_SPI1
+
+    config RT_BSP_SPI1_MOSI
+        int "SPI1 MOSI SET"
+        default 7
+        depends on BSP_USING_SPI1
+
+    config RT_BSP_SPI1_MISO
+        int "SPI1 MISO SET"
+        default 2
+        depends on BSP_USING_SPI1
+
+    config RT_BSP_SPI1_CLK
+        int "SPI1 CLK SET"
+        default 6
+        depends on BSP_USING_SPI1
+
+    config RT_BSP_SPI1_CS
+        int "SPI1 CS SET"
+        default 3
+        depends on BSP_USING_SPI1   
+
+endmenu
+
+
+menu "On-chip Peripheral Drivers"
+    config BSP_USING_GPIO
+        bool "Enable GPIO"
+        select RT_USING_PIN
+        default y
+    
+    config BSP_USING_UART
+		bool "Enable UART"
+        select RT_USING_SERIAL
+        select RT_USING_SERIAL_V1
+        default y
+
+    config BSP_USING_I2C0
+        bool "Enable I2C0"
+        select RT_USING_I2C
+        default n       
+        
+    config BSP_USING_WIFI
+        bool "Enable WIFI"
+        default n
+
+    config BSP_USING_BLE
+        bool "Enable BLE"
+        default n
+
+    menuconfig BSP_USING_HWTIMER
+        bool "Enable HWTIMER"
+        select RT_USING_HWTIMER
+        default n
+        if BSP_USING_HWTIMER
+            config BSP_USING_TIMER0
+                bool "Enable HWTIMER0"
+                default n
+        endif
+    
+    menuconfig BSP_USING_ADC
+        bool "Enable ADC"
+        default n
+        select RT_USING_ADC
+        if BSP_USING_ADC
+            config BSP_USING_ADC1
+                bool "Enable ADC1"
+                default n
+        endif
+
+    config BSP_USING_SPI
+        bool "Enable SPI"
+        select RT_USING_SPI
+        default y
+
+    config BSP_USING_SPI1
+    bool "Enable SPI1"
+    select RT_USING_SPI
+    default y
+
+    config BSP_USING_SPI2
+    bool "Enable SPI2"
+    select RT_USING_SPI2
+    default y
+
+    config BSP_USING_PWM
+        bool "Enable PWM"
+        select RT_USING_PWM
+        default n
+        
+endmenu
+
+#Blink_strip组件配置
+menu "Blink_example"
+    choice BLINK_LED
+        prompt "Blink LED type"
+        default BLINK_LED_GPIO
+        help
+            Select the LED type. A normal level controlled LED or an addressable LED strip.
+            The default selection is based on the Espressif DevKit boards.
+            You can change the default selection according to your board.
+
+        config BLINK_LED_GPIO
+            bool "GPIO"
+        config BLINK_LED_STRIP
+            bool "LED strip"
+    endchoice
+
+    choice BLINK_LED_STRIP_BACKEND
+        depends on BLINK_LED_STRIP
+        prompt "LED strip backend peripheral"
+        default BLINK_LED_STRIP_BACKEND_RMT
+        help
+            Select the backend peripheral to drive the LED strip.
+
+        config BLINK_LED_STRIP_BACKEND_RMT
+            bool "RMT"
+        config BLINK_LED_STRIP_BACKEND_SPI
+            bool "SPI"
+    endchoice
+
+    config BLINK_STRIP_GPIO
+        int "Blink GPIO number"
+        range 0 30
+        default 8
+        help
+            GPIO number (IOxx) to blink on and off the LED.
+            Some GPIOs are used for other purposes (flash connections, etc.) and cannot be used to blink.
+
+    config BLINK_PERIOD
+        int "Blink period in ms"
+        range 10 3600000
+        default 1000
+        help
+            Define the blinking period in milliseconds.
+        
+endmenu
+
+endmenu
+
+

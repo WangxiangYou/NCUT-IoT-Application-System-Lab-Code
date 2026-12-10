@@ -1,0 +1,15 @@
+# actuator_relay 组件 —— 继电器
+#
+# 装配：清单写 actuator_relay。
+# 驱动 drv_relay.c 现阶段由固件 src 提供。
+# 取值域只接受 0/1，其余返回 -RT_EINVAL（不静默按非零处理）。
+
+from building import *
+
+cwd     = GetCurrentDir()
+src     = ['actuator_relay.c']
+CPPPATH = [cwd, cwd + '/../../iface', cwd + '/../../driver']
+
+group = DefineGroup('actuator_relay', src, depend=['PKG_ACTUATOR_RELAY'], CPPPATH=CPPPATH)
+
+Return('group')

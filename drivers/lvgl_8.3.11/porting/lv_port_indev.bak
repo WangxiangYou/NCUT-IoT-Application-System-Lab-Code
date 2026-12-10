@@ -1,0 +1,180 @@
+/**
+ * @file lv_port_indev_templ.c
+ *
+ */
+
+/*Copy this file as "lv_port_indev.c" and set this value to "1" to enable content*/
+#if 1
+
+/*********************
+ *      INCLUDES
+ *********************/
+#include "lv_port_indev.h"
+#include "lvgl.h"
+#include "xpt2046.h"
+#include "esp_log.h"
+
+static const char *TAG = "screen_app";
+/*********************
+ *      DEFINES
+ *********************/
+
+/**********************
+ *      TYPEDEFS
+ **********************/
+
+/**********************
+ *  STATIC PROTOTYPES
+ **********************/
+
+static void touchpad_init(void);
+static void touchpad_read(lv_indev_drv_t * indev_drv, lv_indev_data_t * data);
+static bool touchpad_is_pressed(void);
+static void touchpad_get_xy(lv_coord_t * x, lv_coord_t * y);
+
+
+/**********************
+ *  STATIC VARIABLES
+ **********************/
+lv_indev_t * indev_touchpad;
+
+
+static int32_t encoder_diff;
+static lv_indev_state_t encoder_state;
+
+/**********************
+ *      MACROS
+ **********************/
+
+/**********************
+ *   GLOBAL FUNCTIONS
+ **********************/
+static touch_xpt2046_t touch_dev = NULL;
+void lv_port_indev_init(void)
+{
+    return;
+    /**
+     * Here you will find example implementation of input devices supported by LittelvGL:
+     *  - Touchpad
+     *  - Mouse (with cursor support)
+     *  - Keypad (supports GUI usage only with key)
+     *  - Encoder (supports GUI usage only with: left, right, push)
+     *  - Button (external buttons to press points on the screen)
+     *
+     *  The `..._read()` function are only examples.
+     *  You should shape them according to your hardware
+     */
+
+    static lv_indev_drv_t indev_drv;
+
+    /*------------------
+     * Touchpad
+     * -----------------*/
+
+    /*Initialize your touchpad if you have*/
+    // touchpad_init();
+    // 3. 初始化触摸屏
+    touch_dev = touch_xpt2046_init(PKG_XPT2046_SPI_BUS, 
+                                  PKG_XPT2046_CS_PIN, 
+                                  PKG_XPT2046_IRQ_PIN,
+                                  PKG_XPT2046_MIN_RAW_X,
+                                  PKG_XPT2046_MIN_RAW_Y,
+                                  PKG_XPT2046_MAX_RAW_X,
+                                  PKG_XPT2046_MAX_RAW_Y,
+                                  PKG_XPT2046_RANGE_X,
+                                  PKG_XPT2046_RANGE_Y);
+    
+    if (!touch_dev) {
+        ESP_LOGI(TAG,"XPT2046 touch init failed\n");
+    } else {
+        ESP_LOGI(TAG,"XPT2046 touch init successfully\n");
+    }
+    /*Register a touchpad input device*/
+    lv_indev_drv_init(&indev_drv);
+    indev_drv.type = LV_INDEV_TYPE_POINTER;
+    indev_drv.read_cb = touchpad_read;
+    indev_touchpad = lv_indev_drv_register(&indev_drv);
+
+}
+
+/**********************
+ *   STATIC FUNCTIONS
+ **********************/
+
+/*------------------
+ * Touchpad
+ * -----------------*/
+
+/*Initialize your touchpad*/
+static void touchpad_init(void)
+{
+    /*Your code comes here*/
+}
+
+/*Will be called by the library to read the touchpad*/
+static void touchpad_read(lv_indev_drv_t * indev_drv, lv_indev_data_t * data)
+{
+    static lv_coord_t last_x = 0;
+    static lv_coord_t last_y = 0;
+    static bool last_pressed = false;
+
+    // 1. 读取触摸状态（带防抖）
+    bool pressed = touchpad_is_pressed();
+
+    // 2. 状态变化时才更新坐标（减少不必要的读取）
+    if (pressed && (!last_pressed || last_x == 0 || last_y == 0)) {
+        touchpad_get_xy(&last_x, &last_y);  // Remove the return value check
+        //ESP_LOGI(TAG, "Pressed at (%d, %d)", last_x, last_y);
+    }
+
+    // 3. 更新输出数据
+    data->point.x = last_x;
+    data->point.y = last_y;
+    data->state = pressed ? LV_INDEV_STATE_PR : LV_INDEV_STATE_REL;
+
+    last_pressed = pressed;
+}
+
+/*Return true is the touchpad is pressed*/
+#define DEBOUNCE_MS 30  // 防抖时间30ms
+
+static bool touchpad_is_pressed(void)
+{
+    return false;
+
+    static uint32_t last_time = 0;
+    uint32_t now = rt_tick_get();
+    
+    // 检测到按下（IRQ为低电平）
+    if (rt_pin_read(PKG_XPT2046_IRQ_PIN) == PIN_LOW) {
+        // 检查时间间隔（防抖）
+        if (now - last_time >= rt_tick_from_millisecond(DEBOUNCE_MS)) {
+            last_time = now;
+            return true;  // 有效按压
+        }
+    }
+    return false;  // 未按下或抖动中
+}
+
+/*Get the x and y coordinates if the touchpad is pressed*/
+static void touchpad_get_xy(lv_coord_t *x, lv_coord_t *y)
+{
+    *x = 0;
+    *y = 0;
+    return;
+    rt_uint16_t touch_x, touch_y;
+    if (touch_xpt2046_read(touch_dev, &touch_x, &touch_y, NULL) == RT_EOK) {
+        *x = touch_x;
+        *y = touch_y;
+    } else {
+        *x = 0;
+        *y = 0;
+    }
+}
+
+
+#else /*Enable this file at the top*/
+
+/*This dummy typedef exists purely to silence -Wpedantic.*/
+typedef int keep_pedantic_happy;
+#endif

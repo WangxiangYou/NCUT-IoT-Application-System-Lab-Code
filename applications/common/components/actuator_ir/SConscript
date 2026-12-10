@@ -1,0 +1,16 @@
+# actuator_ir 组件 —— 红外发射
+#
+# 装配：清单写 actuator_ir。
+# 驱动 drv_irtrans.c 现阶段由固件 src 提供。
+# 前置条件：rtconfig.h 必须已启用 RT_USING_UART1 且配好 UART1 引脚。
+# 只有 write()，没有 set()/get()；误用会拿到 -RT_ENOSYS。
+
+from building import *
+
+cwd     = GetCurrentDir()
+src     = ['actuator_ir.c']
+CPPPATH = [cwd, cwd + '/../../iface', cwd + '/../../driver']
+
+group = DefineGroup('actuator_ir', src, depend=['PKG_ACTUATOR_IR'], CPPPATH=CPPPATH)
+
+Return('group')

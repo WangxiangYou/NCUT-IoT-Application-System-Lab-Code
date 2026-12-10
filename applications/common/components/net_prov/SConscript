@@ -1,0 +1,20 @@
+# net_prov 组件 —— 配网服务（帧级 HTTP 表单）
+#
+# 装配：清单写 net_prov。必须同时写 net_ap（热点）与 net_port（发送）。
+#
+# 独占符号：ap_http_rx（BSP 的 AP HTTP 帧入口弱符号），与 net_ap 的
+# ap_dhcpd_rx 是两个独立弱符号，可共存。
+#
+# 重要：本组件只负责"收表单、调回调"。回调里通常写 NVS 然后重启——
+# 因为本 BSP 单模式，配网固件（AP）无法在配完后直接切到 STA，
+# 必须换一份 STA 固件。详见 net_prov.c 顶部第二节。
+
+from building import *
+
+cwd     = GetCurrentDir()
+src     = ['net_prov.c']
+CPPPATH = [cwd, cwd + '/../../iface', cwd + '/../net_port']
+
+group = DefineGroup('net_prov', src, depend=['PKG_NET_PROV'], CPPPATH=CPPPATH)
+
+Return('group')

@@ -1,0 +1,45 @@
+# ---- 构建产物 ----
+build/
+.sconsign.dblite
+*.o
+*.d
+*.elf
+*.bin
+*.hex
+*.map
+*.pyc
+__pycache__/
+*.a
+*.so
+*.lib
+*.obj
+*.ilk
+*.pdb
+
+# ---- 备份 / 临时 / 日志 ----
+_backup_*/
+dl_temp/
+logs/
+serial/
+*.log
+*.tar.gz
+.vscode/
+*.code-workspace.bak
+
+# 第三方自带 git 仓库（作为 gitlink 会让基线不完整）
+drivers/ili9341-latest/
+drivers/xpt2046-latest/
+
+# ---- Python / 编辑器 ----
+*.swp
+*~
+
+# Windows 下载标记文件（名字含冒号，WSL/Windows 映射不一致，不跟踪）
+*Zone.Identifier*
+
+# ---- 不进入公开仓库的工作日志、报告产物与个人信息文档 ----
+.workbuddy/memory/
+.workbuddy-ai/
+output/
+报告重构_*.md
+实验七报告_素材索引.md

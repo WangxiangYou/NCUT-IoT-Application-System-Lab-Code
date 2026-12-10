@@ -1,0 +1,17 @@
+# IoT_wsn_04 装配清单 —— WiFi 配网（热点 + 帧级 HTTP 表单）
+#
+# 这份固件与实验五**互斥**：它装配 net_ap，实验五装配 net_sta。
+# 本 BSP 单模式（drv_wlan_mode 无 APSTA），一个固件里不可能同时有 AP 和 STA。
+# 装配器会强制检查这一点，两者同时出现即终止构建。
+#
+# 典型用法：
+#   1) 烧本固件 → 手机连 word_esp32 → 浏览器 http://10.10.0.1/ 填表
+#   2) 串口日志会打印可直接粘贴的 APP_WIFI_SSID / APP_WIFI_PASSWORD
+#   3) 填入实验五 app_main.c 后烧实验五固件
+
+net_port
+net_ap
+net_prov
+run_log
+run_task
+run_time

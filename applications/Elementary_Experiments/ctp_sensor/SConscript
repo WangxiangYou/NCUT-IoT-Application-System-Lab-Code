@@ -1,0 +1,21 @@
+# CTP传感器例程 SConscript
+# 根据需要选择编译 node 或 root
+
+Import('RTT_ROOT')
+Import('rtconfig')
+from building import *
+
+cwd = GetCurrentDir()
+src = []
+CPPPATH = [cwd]
+
+# 选择编译目标：
+# - 编译节点: 取消注释 node 行, 注释掉 root 行
+# - 编译根节点: 取消注释 root 行, 注释掉 node 行
+
+# src += ['ctp_sensor_node.c']    # 传感器节点
+src += ['ctp_sensor_root.c']      # 根节点 (汇聚节点)
+
+group = DefineGroup('ctp_sensor', src, depend=[''], CPPPATH=CPPPATH)
+
+Return('group')

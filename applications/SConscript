@@ -1,0 +1,684 @@
+import os
+from building import *
+
+
+#####******  做实验时，需要将下面该实验脚本中最右侧的0改为1  *****#########
+
+##############  IoT_wsn_01  ######################
+using_app_IoT_wsn_01_Blink=0
+
+##############  IoT_wsn_02  ######################
+using_app_IoT_wsn_02_Sensor=0
+
+##############  IoT_wsn_03  ######################
+using_app_IoT_wsn_03_Thread_IPC=0
+
+##############  IoT_wsn_04  ######################
+# 2026-11-12 定稿：一份固件跑 AP/STA/NEXT 三模式（wmode 命令运行时切换）。
+# 旧的三个开关 using_app_IoT_wsn_04_WiFi_{AP,STA,Next} 已随三份固件方案一并移除，
+# 不要再引用；手册步骤里写的 using_app_WSN06_WiFi_AP 指向的是另一套基础例程。
+using_app_IoT_wsn_04_WiFi=0
+
+##############  IoT_wsn_05  ######################
+using_app_IoT_wsn_05_MQTT=0
+
+##############  IoT_wsn_05_TP（ThingsPanel，本地平台 demo）  ######################
+# 与上面的 ThingsCloud 版共用全部公共组件，仅应用层主题/凭据不同。
+# 同一时间只能一个为 1；切换后需 scons -j8 重编。
+using_app_IoT_wsn_05_TP=0
+
+##############  IoT_wsn_06  ######################
+# 他人遗留的 ThingsCloud 版（mqtt_ctrl_main.c），参照价值低，不作为基线。
+using_app_IoT_wsn_06_Cloud=0
+# 本项目自研演示固件：智能教室节能 + 图书馆座位管理（ThingsPanel）。
+# 与 05_TP 共用组件，仅应用层不同；同一时间只能一个为 1。
+using_app_IoT_wsn_06_Proj=0
+# 四线程重构版（社区经典 MQTT 模型）：保连MQTT/执行器/业务/采集。
+# 与 _Proj 共用组件与驱动，仅应用层不同；三者不可同时为 1。
+using_app_IoT_wsn_06_Proj2=1
+
+
+
+##############  实验一  ######################
+using_app_WSN01_blink_LED=0
+
+##############  实验二  ######################
+using_app_WSN02_IEEE802154_sender=0
+using_app_WSN02_IEEE802154_receiver=0
+
+##############  实验三  ######################
+using_app_WSN03_ctp_sensor_root=0
+using_app_WSN03_ctp_sensor_node=0
+
+##############  实验四  ######################
+using_app_WSN04_TPSN_Provider=0
+using_app_WSN04_TPSN_Requester=0
+
+##############  实验五  ######################
+using_app_WSN05_Location=0
+
+##############  实验六  ######################
+using_app_WSN06_WiFi_AP=0
+using_app_WSN06_WiFi_STA=0
+using_app_WSN06_WiFi_Next=0
+
+##############  实验七  ######################
+using_app_WSN07_MQTT=0
+
+
+#以'using_app_xxx'的形式注册应用，‘xxx‘为应用文件夹名称，注意，等于1为启用，等于0为不启用。
+#注意一次只能启用一个，否则src的值会被最后一次赋值给覆盖
+using_app_01_blink_LED=0
+using_app_WIFI_Connection=0
+using_app_mqtt=0
+using_app_mqtt_down=0    # MQTT 下行命令应用（与 mqtt 互斥；=1 启用远程命令终端）
+using_app_thingscloud=0
+using_app_HTTPS=0
+using_app_WiFi_Connection_Next=0
+using_app_DHT11=0
+using_app_02_GPIO_KEY_LED=0
+using_app_03_GPIO_Interrupt=0
+using_app_04_UART=0
+using_app_04_UART_double=0
+using_app_05_Timer=0
+using_app_06_PWM_LED=0  
+using_app_07_Oled_SPI=0
+using_app_08_ADC=0
+using_app_09_I2C_DHT10=0
+using_app_10_Temp_RH_SHT30=0
+using_app_11_Light_AP3216C=0
+using_app_12_Six_Axis_IMU=0
+using_app_13_RGB_LED=0
+using_app_14_RMT_AC=0
+using_app_15_LCDscreen=0
+using_app_test_soft_i2c=0
+using_app_test2=0
+
+# 2026-11-16 RGB 驱动层探针（临时诊断用，验证完切回 0）
+# 单文件双实现对比：A=blink.TXT 已验证基线，B=实验四 drv_rgb.c
+# 打开本开关时必须关闭 using_app_IoT_wsn_04_WiFi（一次只能一个 main）
+using_app_rgb_probe=0
+###############################################S
+#添加应用时，只需添加using_app_xxx=x
+#再添加一个if的代码段，if代码段只需修改CPPPATH（头文件路径）和src（源文件）中的值
+###############################################
+
+cwd = GetCurrentDir()
+src = []  
+CPPPATH = []
+
+# 2026-11-19 重构：common 分类为 driver / thread / config。
+# 所有实验分支统一使用这组头文件路径，源文件用相对 applications/ 的完整路径。
+# 2026-11-21 重构：新增 common/iface（设备类型接口 + 运行接口，唯一对外接口层）
+#                 与 common/components（插件实现，由装配器按清单引入）。
+_COMMON_INC = [cwd + '/common', cwd + '/common/driver',
+               cwd + '/common/thread', cwd + '/common/config',
+               cwd + '/common/iface']
+
+
+# ============================================================================
+#  组件装配器（2026-11-21）
+#
+#  为什么要有它：改造前"这个固件里有什么"的真相藏在下面 300 行 if 分支里，
+#  没人能一眼说清。现在每个实验目录放一个 components.list，
+#  清单即真相：清单里没有的组件，固件里就没有它的代码与符号。
+#
+#  装配一个组件做三件事：
+#    1. 在 building.BuildOptions 里定义 PKG_<NAME> —— 组件 SConscript 的
+#       depend 靠它生效（GetDepend 读的就是这个字典，见 tools/building.py:463）；
+#    2. 执行该组件的 SConscript —— DefineGroup 会自动把组件登记进 Projects，
+#       所以不需要把 src 汇总回来；
+#    3. 打印一行装配日志，便于在编译输出里核对"到底装了什么"。
+#
+#  互斥检查放在装配之前：一旦两边都进了 Projects，再想撤销就得动全局状态，
+#  那是最容易留下半个固件的地方。
+# ============================================================================
+
+# 组件清单上限，只用来拦住明显的笔误（如误把整个目录列表贴进来）
+_COMPONENTS_MAX = 24
+
+# 互斥组件对：同一行里只能出现一个。
+# net_sta / net_ap 互斥的原因：本 BSP 的 drv_wlan_mode() 是单模式（无 APSTA），
+# 一个固件里不可能同时存在 AP 与 STA；这也正是"STA 模式下被 wmode ap 切走"
+# 那个 P0 问题在架构上的根治办法——两个组件不同时装配，路径就不存在。
+_COMPONENT_EXCLUSIVE = [
+    ('net_sta', 'net_ap'),
+]
+
+# 各实验分支装配出来的组件目标，最后统一并入 Applications 组。
+# 不用局部变量是因为分支很多，且 DefineGroup 在文件末尾统一调用。
+_comp_objs = []
+
+
+def _read_components(app_dir):
+    """读 components.list，返回组件名列表。文件不存在返回空列表。
+
+    语法：每行一个组件名；'#' 之后是注释；空行忽略。
+    """
+    list_path = os.path.join(app_dir, 'components.list')
+    names = []
+    if not os.path.exists(list_path):
+        return names
+
+    f = open(list_path, 'r')
+    try:
+        for raw in f:
+            line = raw.split('#', 1)[0].strip()
+            if line:
+                names.append(line)
+    finally:
+        f.close()
+    return names
+
+
+def _assemble_components(app_dir, app_name):
+    """按清单装配组件，返回组件目标文件列表。
+
+    返回值必须由调用方汇总进本文件末尾 DefineGroup 的 src：
+    tools/building.py 的 DoBuilding()（796 行）只把 SConscript() 的返回值
+    编进最终 objects，并不会遍历 Projects 收 src。只把组登记进 Projects
+    而不返回，表现就是"装配日志打了、却没有任何编译命令"。
+    """
+    import building
+
+    names = _read_components(app_dir)
+    comp_objs = []
+
+    for pair in _COMPONENT_EXCLUSIVE:
+        hit = [n for n in pair if n in names]
+        if len(hit) > 1:
+            raise Exception(
+                '[装配] %s 的 components.list 里 %s 互斥：'
+                '本 BSP 的 drv_wlan_mode() 是单模式（无 APSTA），'
+                '一个固件里不可能同时存在 AP 与 STA。请二选一。'
+                % (app_name, ' / '.join(hit)))
+
+    if len(names) > _COMPONENTS_MAX:
+        raise Exception('[装配] %s 组件数 %d 超过上限 %d（疑似误贴整份列表）'
+                        % (app_name, len(names), _COMPONENTS_MAX))
+
+    comp_root = os.path.join(cwd, 'common/components')
+    for name in names:
+        sc = os.path.join(comp_root, name, 'SConscript')
+        if not os.path.exists(sc):
+            raise Exception('[装配] %s 引用了不存在的组件: %s（缺 %s）'
+                            % (app_name, name, sc))
+        building.BuildOptions['PKG_' + name.upper()] = 1
+        comp_objs += SConscript(os.path.join('common/components', name, 'SConscript'))
+
+    if names:
+        print('[装配] %-12s <= %s' % (app_name, ' '.join(names)))
+
+    return comp_objs
+
+lcd_src = []
+def setup_lcd_screen(base_cwd):
+    """配置LCD屏幕的编译路径和源文件"""
+    lcd_uilib_path = os.path.join(base_cwd, 'LCDscreen', 'uilib')
+    
+    # 添加所有包含头文件的目录到CPPPATH
+    cpp_paths = []
+    source_files = []
+    source_extensions = ('.c', '.cpp')
+    
+    # 使用os.walk递归遍历所有目录
+    for root, dirs, files in os.walk(lcd_uilib_path):
+        # 将所有目录添加到头文件路径
+        cpp_paths.append(root)
+        
+        # 收集所有源文件，但排除screen.c
+        for file in files:
+            if file.endswith(source_extensions) and file != 'screen.c':
+                source_files.append(os.path.join(root, file))
+    
+    return cpp_paths, source_files
+
+# IoT_wsn_01  基础实验：LED闪烁
+if using_app_IoT_wsn_01_Blink==1:
+    CPPPATH += [cwd + '/IoT_wsn_01']
+    src = Split("""
+    IoT_wsn_01/Blink_main.c
+    """)
+
+# IoT_wsn_02  传感器综合实验：HC-SR501 人体红外(中断) + 光敏 ADC/Lux + SG90 舵机(串口命令控制)
+if using_app_IoT_wsn_02_Sensor==1:
+    CPPPATH += [cwd + '/IoT_wsn_02'] + _COMMON_INC
+    src = Split("""
+    IoT_wsn_02/Sensor_main.c
+    common/driver/drv_hcsr501.c
+    common/driver/drv_ldr.c
+    common/driver/drv_servo.c
+    """)
+
+# IoT_wsn_03  线程设计与 IPC: 2026-11-09 定稿为「纯 IPC 演示版」
+#   5 条用户线程(pir_evt/ctrl/relay_evt/env_smp/display) + 5 种 IPC, 入口 exp3_*.c。
+#   2026-11-10 清理: 旧纯软件仿真入口(ThreadIPC_app_main.c / ThreadIPC_main.c)、
+#   与 common/ 重复的旧驱动(drv_ldr / drv_rgb / drv_temp 的 .c/.h)、旧 readme.md 全部删除。
+#   删除前已备份; 旧版自带 main 会与新版冲突, 旧 drv_ldr.h 还会挡在 CPPPATH 前面。
+#   驱动统一从 applications/common/ 取, 码表 ac_codes.h 也在 common/。
+if using_app_IoT_wsn_03_Thread_IPC==1:
+    CPPPATH += [cwd + '/IoT_wsn_03'] + _COMMON_INC
+    src = Split("""
+    IoT_wsn_03/exp3_main.c
+    common/thread/exp3_biz.c
+    common/thread/exp3_cmd.c
+    common/thread/exp3_core.c
+    common/driver/drv_hcsr501.c
+    common/driver/drv_ldr.c
+    common/driver/drv_dht11.c
+    common/driver/drv_chip_temp.c
+    common/driver/drv_servo.c
+    common/driver/drv_relay.c
+    common/driver/drv_fan.c
+    common/driver/drv_irtrans.c
+    """)
+
+
+# 实验四  WiFi 配网（2026-11-12 定稿：一份固件 + 6 条线程，建立在实验三之上）
+#   - 实验三 5 线程 / 5 种 IPC / 打印锁由 common/exp3_core.c 提供；
+#   - 新增 wifi_mgr 线程(prio 14)，内部按 AP/STA/NEXT 三状态切换；
+#   - 运行时用 msh 命令 wmode ap|sta|next|status|clear|cred 切换，无需重烧。
+#   - 下面三个旧分支已废弃（各自带独立 main、不含 exp3_core），保留兼容。
+# 2026-11-21 阶段 4：_wsn04_common 已删除。
+# 它列出的 7 个文件（wifi_app/wifi_mgr/wifi_if/wifi_drv/cfg_store/net_httpd/ap_dhcpd）
+# 全部移入 applications/_archive_20261121/，对应的能力改由
+# common/components 下的 net_port / net_sta / net_ap / net_prov 提供。
+
+_exp3_common = [
+    'common/thread/exp3_core.c',      # 实验三 5 线程 + 5 IPC + 打印锁（不含 main）
+    'common/thread/exp3_biz.c',
+    'common/thread/exp3_cmd.c',       # 实验三 9 条 msh 命令（含 ac_codes.h 唯一包含点）
+    'common/driver/drv_hcsr501.c',
+    'common/driver/drv_ldr.c',
+    'common/driver/drv_dht11.c',
+    'common/driver/drv_chip_temp.c',
+    'common/driver/drv_servo.c',
+    'common/driver/drv_relay.c',
+    'common/driver/drv_fan.c',
+    'common/driver/drv_irtrans.c',
+    'common/driver/drv_rgb.c',        # 实验四编程练习 (2): 板载 WS2812B 状态指示
+]
+
+if using_app_IoT_wsn_04_WiFi==1:
+    # 2026-11-21 阶段 4：旧的三模式实现（wifi_app/wifi_mgr/wifi_if/wifi_drv/
+    # cfg_store/ap_dhcpd/net_httpd）已归档到 applications/_archive_20261121/。
+    # 现在这份固件只做一件事：AP 配网。能力全部来自 components.list 的
+    # net_ap + net_prov，与实验五的 net_sta 互斥（单模式 BSP，无 APSTA）。
+    CPPPATH += [cwd + '/IoT_wsn_04'] + _COMMON_INC
+    src = ['IoT_wsn_04/app_wifi_main.c']
+    _comp_objs += _assemble_components(os.path.join(cwd, 'IoT_wsn_04'), 'IoT_wsn_04')
+
+# 2026-11-12 移除旧的"三份固件"分支：wifi_app.c 现已依赖 exp3_core 的
+# EXP3_PRINT / s_print_mtx，旧入口 app_{ap,sta,next}_main.c 单独编译必然链接失败，
+# 留着只会让人误开。三个旧 main 文件保留在目录里作历史参考，但不再参与任何构建。
+
+
+# IoT_wsn_05  ThingsCloud MQTT（2026-11-21 重构：common 框架 + wifi_if）
+#   - 帧级 MQTT（无 lwIP/socket），STA 连接走 wifi_if 接口；
+#   - 上报：LDR 光敏 lux -> attributes 属性；PIR 边沿 -> event/report/1000 事件；
+#   - 依赖 wifi_if 全链路（wifi_mgr/wifi_app/wifi_drv/cfg_store/ap_dhcpd/net_httpd），
+#     打印锁与 RGB 用 stub（不拖 exp3_core 的 5 线程骨架）。
+if using_app_IoT_wsn_05_MQTT==1:
+    CPPPATH += [cwd + '/IoT_wsn_05'] + _COMMON_INC
+
+    # 2026-11-21 阶段 3：应用层只剩 app_main.c，全部能力来自 components.list。
+    # 旧的 wifi_if / wifi_mgr / wifi_app / cfg_store / ap_dhcpd / net_httpd /
+    # wifi_*_stub 全部退役——它们与 net_port/net_sta 的同名弱符号互斥。
+    # 驱动源文件仍留在这里：组件只包装、不持有驱动源码（理由见 wsn_drivers.h）。
+    # 2026-11-21 扩展：新增 DHT11 / 芯片温度 / 舵机 / 继电器 / 风扇 / 红外驱动。
+    src = [
+        'IoT_wsn_05/app_main.c',
+        'common/driver/drv_ldr.c',
+        'common/driver/drv_hcsr501.c',
+        'common/driver/drv_dht11.c',
+        'common/driver/drv_chip_temp.c',
+        'common/driver/drv_servo.c',
+        'common/driver/drv_relay.c',
+        'common/driver/drv_fan.c',
+        'common/driver/drv_irtrans.c',
+    ]
+
+    _comp_objs += _assemble_components(os.path.join(cwd, 'IoT_wsn_05'), 'IoT_wsn_05')
+
+# IoT_wsn_05_TP  ThingsPanel 本地平台 demo（2026-11-24）
+#   与 ThingsCloud 版共用全部公共组件与驱动，仅应用层的凭据/主题不同。
+#   切换方法：本文件把 using_app_IoT_wsn_05_MQTT 置 0、using_app_IoT_wsn_05_TP 置 1。
+if using_app_IoT_wsn_05_TP==1:
+    CPPPATH += [cwd + '/IoT_wsn_05_TP'] + _COMMON_INC
+
+    src = [
+        'IoT_wsn_05_TP/app_main.c',
+        'common/driver/drv_ldr.c',
+        'common/driver/drv_hcsr501.c',
+        'common/driver/drv_dht11.c',
+        'common/driver/drv_chip_temp.c',
+        'common/driver/drv_servo.c',
+        'common/driver/drv_relay.c',
+        'common/driver/drv_fan.c',
+        'common/driver/drv_irtrans.c',
+    ]
+
+    _comp_objs += _assemble_components(os.path.join(cwd, 'IoT_wsn_05_TP'), 'IoT_wsn_05_TP')
+
+# IoT_wsn_06_Cloud  他人遗留的 ThingsCloud 版，仅参照，非本项目基线
+if using_app_IoT_wsn_06_Cloud==1:
+    CPPPATH += [cwd + '/IoT_wsn_06']
+    src = Split("""
+    IoT_wsn_06/mqtt_ctrl_main.c
+    """)
+
+# IoT_wsn_06_Proj  本项目自研演示：智能教室节能 + 图书馆座位管理（ThingsPanel）
+#   与 05_TP 共用全部公共组件与驱动，仅应用层 app_main.c 按最终设计文档实现。
+#   切换方法：本文件把 using_app_IoT_wsn_05_TP 置 0、using_app_IoT_wsn_06_Proj 置 1。
+#   二者不可同时为 1（各带一个 main()）。
+if using_app_IoT_wsn_06_Proj==1:
+    CPPPATH += [cwd + '/IoT_wsn_06'] + _COMMON_INC
+
+    src = [
+        'IoT_wsn_06/app_main.c',
+        'IoT_wsn_06/indicator_status.c',   # MQTT 状态灯线程（断连闪红/在线暗绿）
+        'common/driver/drv_ldr.c',
+        'common/driver/drv_hcsr501.c',
+        'common/driver/drv_dht11.c',
+        'common/driver/drv_chip_temp.c',
+        'common/driver/drv_servo.c',
+        'common/driver/drv_relay.c',
+        'common/driver/drv_fan.c',
+        'common/driver/drv_irtrans.c',
+        'common/driver/drv_rgb.c',          # indicator_rgb 组件的底层（WS2812B/RMT）
+    ]
+
+    _comp_objs += _assemble_components(os.path.join(cwd, 'IoT_wsn_06'), 'IoT_wsn_06')
+
+# IoT_wsn_06_Proj2  四线程 MQTT 架构（社区经典模型）
+#   main 只启动线程；保连 MQTT(8) / 执行器(12) / 业务(18) / 采集(22)。
+#   与 _Proj 共用组件与驱动，仅应用层 app_main.c 不同。
+if using_app_IoT_wsn_06_Proj2==1:
+    CPPPATH += [cwd + '/IoT_wsn_06_Proj2'] + [cwd + '/IoT_wsn_06'] + _COMMON_INC
+
+    src = [
+        'IoT_wsn_06_Proj2/app_main.c',
+        'IoT_wsn_06/indicator_status.c',   # 复用状态灯线程（app_main 只需 indicator_status_notify）
+        'common/driver/drv_ldr.c',
+        'common/driver/drv_hcsr501.c',
+        'common/driver/drv_dht11.c',
+        'common/driver/drv_chip_temp.c',
+        'common/driver/drv_servo.c',
+        'common/driver/drv_relay.c',
+        'common/driver/drv_fan.c',
+        'common/driver/drv_irtrans.c',
+        'common/driver/drv_rgb.c',
+    ]
+
+    _comp_objs += _assemble_components(os.path.join(cwd, 'IoT_wsn_06_Proj2'), 'IoT_wsn_06_Proj2')
+
+
+#  wsn 实验一  环境搭建与点亮LED等
+if using_app_WSN01_blink_LED==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/01_blink_LED']
+    src = Split("""
+    Elementary_Experiments/wsn_01_Blink_LED/blink_main.c
+    """)
+
+#  wsn 实验二  IEEE 802.15.4 多节点通信实验系统 - 发送端
+if using_app_WSN02_IEEE802154_sender==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/wsn_02_IEEE802154']
+    src += Split("""
+    Elementary_Experiments/wsn_02_IEEE802154/ieee802154_comm_protocol.c
+    Elementary_Experiments/wsn_02_IEEE802154/comm_sender_main.c
+    """)
+
+#  wsn 实验二  IEEE 802.15.4 多节点通信实验系统 - 接收端
+if using_app_WSN02_IEEE802154_receiver==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/wsn_02_IEEE802154']
+    src += Split("""
+    Elementary_Experiments/wsn_02_IEEE802154/ieee802154_comm_protocol.c
+    Elementary_Experiments/wsn_02_IEEE802154/comm_receiver_main.c
+    """)
+
+#  wsn 实验三  CTP协议实验 - 根节点
+if using_app_WSN03_ctp_sensor_root==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/wsn_03_CTP']
+    src += Split("""
+    Elementary_Experiments/wsn_03_CTP/ctp_sensor_root.c
+    """)
+
+#  wsn 实验三  CTP协议实验 - 感知节点
+if using_app_WSN03_ctp_sensor_node==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/wsn_03_CTP']
+    src += Split("""
+    Elementary_Experiments/wsn_03_CTP/ctp_sensor_node.c
+    """)
+
+#  wsn 实验四  TPSN时间同步实验 - 根节点（基准时间）
+if using_app_WSN04_TPSN_Provider==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/wsn_04_TPSN']
+    src += Split("""
+    Elementary_Experiments/wsn_04_TPSN/TimeSyncProvider_main.c
+    Elementary_Experiments/wsn_04_TPSN/timestamp_utils.c     
+    """)
+
+#  wsn 实验四  TPSN时间同步实验 - 从节点（时间偏移者）
+if using_app_WSN04_TPSN_Requester==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/wsn_04_TPSN']
+    src += Split("""
+    Elementary_Experiments/wsn_04_TPSN/TimeSyncRequester_main.c
+    Elementary_Experiments/wsn_04_TPSN/timestamp_utils.c
+    """)
+
+#  wsn 实验五  Location节点定位实验 
+if using_app_WSN05_Location==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/wsn_05_Location']
+    src += Split("""
+    Elementary_Experiments/wsn_05_Location/anchor_node/anchor_node.c
+    Elementary_Experiments/wsn_05_Location/gateway_node/gateway_node.c       
+    Elementary_Experiments/wsn_05_Location/target_node/target_node.c        
+    Elementary_Experiments/wsn_05_Location/Location_main.c             
+    """)
+
+#  wsn 实验六：WiFi 应用（AP 热点 / STA 连接 / 快捷配网，三者互斥）
+if using_app_WSN06_WiFi_AP==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/wsn_06_WiFi']
+    src = Split("""
+    Elementary_Experiments/wsn_06_WiFi/wifi_ap_main.c
+    Elementary_Experiments/wsn_06_WiFi/ap_dhcpd.c
+    """)
+
+if using_app_WSN06_WiFi_STA==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/wsn_06_WiFi']
+    src = Split("""
+    Elementary_Experiments/wsn_06_WiFi/wifi_sta_main.c
+    """)
+
+if using_app_WSN06_WiFi_Next==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/wsn_06_WiFi']
+    src = Split("""
+    Elementary_Experiments/wsn_06_WiFi/wifi_next_main.c
+    Elementary_Experiments/wsn_06_WiFi/ap_dhcpd.c
+    """)
+
+#  wsn 实验七：ThingsCloud MQTT（属性上报 + 平台下发/远程终端）
+if using_app_WSN07_MQTT==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/wsn_07_MQTT']
+    src = Split("""
+    Elementary_Experiments/wsn_07_MQTT/mqtt_main.c
+    """)
+
+# 01_blink_LED 现改作 IR05T 红外码表手动测试台(原 WS2812B 闪烁功能已停用)。
+#   码表 ac_codes.h 在本目录; 驱动统一从 common/ 取, 接口总表见 common/wsn_drivers.h。
+#   整个固件仍只有 blink_main.c 这一个 main。
+if using_app_01_blink_LED==1:
+    CPPPATH += [cwd + '/01_blink_LED'] + _COMMON_INC
+    src = Split("""
+    01_blink_LED/blink_main.c
+    common/driver/drv_irtrans.c
+    """)
+# WiFi 连接应用（由 01_blink_LED 转移——blink_main.c 中的 WiFi 连接代码
+# 迁至 WIFI_Connection/WIFI_Connection_main.c，01_blink_LED 停用）
+# 新增 ap_dhcpd.c（SoftAP 极简 DHCP/ARP 服务器——手机连上后获取 IP）
+if using_app_WIFI_Connection==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/WIFI_Connection']
+    src = Split("""
+    Elementary_Experiments/WIFI_Connection/WIFI_Connection_main.c
+    Elementary_Experiments/WIFI_Connection/ap_dhcpd.c
+    """)
+# WiFi_Connection_Next 应用：AP 配置向导（自 WIFI_Connection 移植 AP 段；
+#   包含帧级 HTTP 配置服务器；复用 WIFI_Connection/ap_dhcpd.c）
+if using_app_WiFi_Connection_Next==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/WiFi_Connection_Next', cwd + '/Elementary_Experiments/WIFI_Connection']
+    src = Split("""
+    Elementary_Experiments/WiFi_Connection_Next/wifi_connection_next_main.c
+    Elementary_Experiments/WIFI_Connection/ap_dhcpd.c
+    """)
+# MQTT 应用（STA 模式——移植自 WIFI_Connection STA 段：
+#   连接外部热点 + DHCP DISCOVER 抓包验证；为后续 MQTT 通信做准备）
+if using_app_mqtt==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/mqtt']
+    src = Split("""
+    Elementary_Experiments/mqtt/mqtt_main.c
+    """)
+# MQTT 下行命令应用（自 mqtt_main.c 移植：订阅 sensor/cmd，服务器命令 msh 执行）
+if using_app_mqtt_down==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/mqtt']
+    src = Split("""
+    Elementary_Experiments/mqtt/mqtt_main_down.c
+    """)
+# ThingsCloud 云平台版（attributes 上报 + push/command 下发；凭据宏待填）
+if using_app_thingscloud==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/mqtt']
+    src = Split("""
+    Elementary_Experiments/mqtt/mqtt_main_thingscloud.c
+    """)
+# HTTPS 应用（帧级 HTTP GET——自 mqtt 移植，协议层 MQTT→HTTP）
+if using_app_HTTPS==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/HTTPS']
+    src = Split("""
+    Elementary_Experiments/HTTPS/https_main.c
+    """)
+
+# DHT11 温湿度采集应用（one-wire 单总线，DATA 接 GPIO8，每 5s 采集）
+if using_app_DHT11==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/DHT11']
+    src = Split("""
+    Elementary_Experiments/DHT11/DHT11_main.c
+    """)
+
+if using_app_02_GPIO_KEY_LED==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/02_GPIO_KEY_LED']
+    src = Split("""
+    Elementary_Experiments/02_GPIO_KEY_LED/GPIO_KEY_LED_main.c
+    """)
+
+if using_app_03_GPIO_Interrupt==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/03_GPIO_Interrupt']
+    src = Split("""
+    Elementary_Experiments/03_GPIO_Interrupt/GPIO_Interrupt_main.c
+    """)
+
+if using_app_04_UART==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/04_UART']
+    src = Split("""
+    Elementary_Experiments/04_UART/UART_main.c
+    """)
+
+if using_app_04_UART_double==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/04_UART_double']
+    src = Split("""
+    Elementary_Experiments/04_UART_double/UART_double_main.c
+    """)
+
+if using_app_05_Timer==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/05_Timer']
+    src = Split("""
+    Elementary_Experiments/05_Timer/Timer_main.c
+    """)
+
+if using_app_06_PWM_LED==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/06_PWM_LED']
+    src = Split("""
+    Elementary_Experiments/06_PWM_LED/PWM_LED_main.c
+    """)
+
+if using_app_07_Oled_SPI==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/07_Oled_SPI']
+    src = Split("""
+    Elementary_Experiments/07_Oled_SPI/OLED_SPI_main.c
+    """)
+
+if using_app_08_ADC==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/08_ADC']
+    src = Split("""
+    Elementary_Experiments/08_ADC/ADC_main.c
+    """)
+
+if using_app_09_I2C_DHT10==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/09_I2C_DHT10']
+    src = Split("""
+    Elementary_Experiments/09_I2C_DHT10/I2C_DHT10_main.c
+    """)
+
+
+if using_app_10_Temp_RH_SHT30==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/10_Temp-RH-SHT30']
+    src = Split("""
+    Elementary_Experiments/10_Temp-RH-SHT30/SHT30_main.c
+    """)
+
+
+if using_app_11_Light_AP3216C==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/11_Light-AP3216C']
+    src = Split("""
+    Elementary_Experiments/11_Light-AP3216C/AP3216C_main.c
+    """)
+
+if using_app_12_Six_Axis_IMU==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/12_Six-Axis-IMU']
+    src = Split("""
+    Elementary_Experiments/12_Six-Axis-IMU/Six_Axis_IMU_main.c
+    """)
+
+if using_app_13_RGB_LED==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/13_RGB_LED']
+    src = Split("""
+    Elementary_Experiments/13_RGB_LED/RGB_LED_main.c
+    """)
+
+if using_app_14_RMT_AC==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/14_RMT_AC']
+    src = Split("""
+    Elementary_Experiments/14_RMT_AC/RMT_AC_main.c
+    """)
+
+if using_app_15_LCDscreen==1:
+    cpp_paths, source_files = setup_lcd_screen(cwd)
+    CPPPATH += cpp_paths
+    CPPPATH += [os.path.join(cwd, 'Elementary_Experiments/15_LCDscreen/key')]
+    src += source_files
+    #单独加入入口函数
+    lcd_src = Split("""
+    Elementary_Experiments/15_LCDscreen/uitest.c
+    Elementary_Experiments/15_LCDscreen/key/key.c
+    Elementary_Experiments/15_LCDscreen/screen.c
+    """) 
+
+if using_app_test_soft_i2c==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/test_soft_i2c']
+    src = Split("""
+    Elementary_Experiments/test_soft_i2c/test_soft_i2c_main.c
+    """)
+
+if using_app_test2==1:
+    CPPPATH += [cwd + '/Elementary_Experiments/app_test2']
+    src = Split("""
+    Elementary_Experiments/app_test2/app_test2_main.c
+    """)
+
+# 2026-11-16 RGB 驱动层探针：单文件双实现对比，不依赖实验四任何代码
+if using_app_rgb_probe==1:
+    CPPPATH += [cwd + '/rgb_probe']
+    src = Split("""
+    rgb_probe/rgb_probe_main.c
+    """)
+group = DefineGroup('Applications', src + _comp_objs, depend = [''], CPPPATH = CPPPATH)
+
+Return('group')

@@ -1,0 +1,20 @@
+# sensor_ldr 组件 —— 光敏（lux）
+#
+# 装配：装配器在清单里写 sensor_ldr 后，定义 PKG_SENSOR_LDR 并执行本脚本。
+#
+# 为什么 src 只列自己的 .c，不列 ../../driver/drv_ldr.c：
+# 同一源文件若同时出现在"固件 src"和"组件 SConscript"里，
+# SCons 会生成两个不同路径的 .o（build/applications/... 与
+# applications/...），链接时报 multiple definition。实测踩过。
+# 现阶段由固件的 src 统一提供驱动；阶段 4 把驱动搬进本目录后，
+# 组件才会真正持有它，那时这里加上 'drv_ldr.c' 即可。
+
+from building import *
+
+cwd     = GetCurrentDir()
+src     = ['sensor_ldr.c']
+CPPPATH = [cwd, cwd + '/../../iface', cwd + '/../../driver']
+
+group = DefineGroup('sensor_ldr', src, depend=['PKG_SENSOR_LDR'], CPPPATH=CPPPATH)
+
+Return('group')

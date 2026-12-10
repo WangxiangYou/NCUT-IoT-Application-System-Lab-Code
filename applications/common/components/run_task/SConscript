@@ -1,0 +1,18 @@
+# run_task 组件 —— 线程
+#
+# 装配：define PKG_RUN_TASK。
+# 依赖：RT_USING_HEAP（rt_thread_create 从堆分配栈）。
+#
+# 静态开销：槽表 TASK_MAX(8) × (RT_NAME_MAX(8) + 指针(4)) = 96 B。
+# 这是本组件唯一的静态 RAM，且只在装配它的固件里存在。
+# 需要更多线程时改 -DTASK_MAX=n，但每多一项多 12 B。
+
+from building import *
+
+cwd     = GetCurrentDir()
+src     = ['run_task.c']
+CPPPATH = [cwd, cwd + '/../../iface']
+
+group = DefineGroup('run_task', src, depend=['PKG_RUN_TASK'], CPPPATH=CPPPATH)
+
+Return('group')

@@ -1,0 +1,16 @@
+import os
+from building import *
+
+cwd = GetCurrentDir()
+
+src = Split("""
+    board.c       
+""")
+#     port.c
+# x509_crt_bundle.S
+#  rt-thread_balance_stub.c
+CPPPATH = [cwd]
+
+group = DefineGroup('Drivers', src, depend = [''], CPPPATH = CPPPATH)
+
+Return('group')

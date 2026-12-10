@@ -1,0 +1,15 @@
+# actuator_servo 组件 —— SG90 舵机
+#
+# 装配：清单写 actuator_servo。
+# 驱动 drv_servo.c 现阶段由固件 src 提供。
+# 取值域 0..180，越界返回 -RT_EINVAL。
+
+from building import *
+
+cwd     = GetCurrentDir()
+src     = ['actuator_servo.c']
+CPPPATH = [cwd, cwd + '/../../iface', cwd + '/../../driver']
+
+group = DefineGroup('actuator_servo', src, depend=['PKG_ACTUATOR_SERVO'], CPPPATH=CPPPATH)
+
+Return('group')

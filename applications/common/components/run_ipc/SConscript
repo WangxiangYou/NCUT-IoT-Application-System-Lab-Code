@@ -1,0 +1,19 @@
+# run_ipc 组件 —— 事件 / 队列 / 邮箱 / 互斥 / 信号量
+#
+# 装配：define PKG_RUN_IPC。
+# 依赖：零（只用内核 IPC）。
+#
+# 对象由调用方持有，本组件不分配任何静态对象——装配它不会带来
+# 额外 RAM，只会带来几十字节代码与一层参数校验。
+# 需要 RT_USING_EVENT / RT_USING_MESSAGEQUEUE / RT_USING_MAILBOX /
+# RT_USING_MUTEX / RT_USING_SEMAPHORE 与所装配的原语对应。
+
+from building import *
+
+cwd     = GetCurrentDir()
+src     = ['run_ipc.c']
+CPPPATH = [cwd, cwd + '/../../iface']
+
+group = DefineGroup('run_ipc', src, depend=['PKG_RUN_IPC'], CPPPATH=CPPPATH)
+
+Return('group')

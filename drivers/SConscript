@@ -1,0 +1,19 @@
+import os
+from building import *
+
+cwd = GetCurrentDir()
+src = Glob('*.c')
+
+CPPPATH = [cwd]
+
+group = DefineGroup('Drivers', src, depend = [''], CPPPATH = CPPPATH)
+
+
+group += SConscript(cwd + '/ili9341-latest/SConscript')
+group += SConscript(cwd + '/xpt2046-latest/SConscript')
+group += SConscript(cwd + '/lvgl_8.3.11/SConscript')
+
+# group += SConscript(cwd + '/backup/espressif__esp_lcd_touch/SConscript')
+# group += SConscript(cwd + '/backup/esp_touch_xpt2046/SConscript')
+
+Return('group')

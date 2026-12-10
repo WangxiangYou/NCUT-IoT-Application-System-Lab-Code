@@ -1,0 +1,15 @@
+# sensor_chip_temp 组件 —— 芯片结温
+#
+# 装配：清单写 sensor_chip_temp。
+# 驱动 drv_chip_temp.c 现阶段由固件 src 提供；底层为厂商私有 API，
+# 私有调用只存在于该 .c 内，本组件与接口层不受影响。
+
+from building import *
+
+cwd     = GetCurrentDir()
+src     = ['sensor_chip_temp.c']
+CPPPATH = [cwd, cwd + '/../../iface', cwd + '/../../driver']
+
+group = DefineGroup('sensor_chip_temp', src, depend=['PKG_SENSOR_CHIP_TEMP'], CPPPATH=CPPPATH)
+
+Return('group')

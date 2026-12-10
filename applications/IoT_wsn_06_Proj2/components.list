@@ -1,0 +1,39 @@
+# IoT_wsn_06_Proj2 装配清单 —— 四线程 MQTT 架构（社区经典模型）
+#
+# 与 IoT_wsn_06_Proj 完全相同的 16 组件装配，共用 applications/common 组件，不复制。
+# 差异只在应用层 app_main.c：四条用户线程 + 非阻塞发布 + 邮箱/队列/内存池。
+#
+#   net_port          WiFi 数据面：帧分发（独占 sta_netif_rx）、发送、L3 通道
+#   net_sta           STA：关联 -> DHCP -> ARP -> UP（prio 16）
+#   mqtt_client       帧级 TCP + MQTT；新增 mqtt_publish_nb() 非阻塞发布
+#
+#   传感器（采集线程 prio 22 同步读，DHT11 不异步、ADC 不 DMA）：
+#   sensor_ldr / sensor_dht11 / sensor_chip_temp / sensor_pir
+#
+#   执行器（执行器线程 prio 12）：
+#   actuator_servo / actuator_relay / actuator_fan / actuator_ir
+#
+#   运行设施：
+#   run_log / run_task / run_time / run_ipc / indicator_rgb
+#
+# 互斥：本清单不含 net_ap / net_prov。与 05_TP / 06_Proj 不可同时为 1。
+
+net_port
+net_sta
+mqtt_client
+
+sensor_ldr
+sensor_dht11
+sensor_chip_temp
+sensor_pir
+
+actuator_servo
+actuator_relay
+actuator_fan
+actuator_ir
+
+run_log
+run_task
+run_time
+run_ipc
+indicator_rgb

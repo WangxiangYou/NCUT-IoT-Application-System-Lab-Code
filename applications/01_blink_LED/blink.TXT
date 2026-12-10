@@ -1,0 +1,169 @@
+/* RGB_LED Example
+
+   这个例子是通过gpio驱动ws2812b灯珠
+*/
+#include <stdio.h>
+#include <rtthread.h>
+#include <rtdevice.h>
+#include "driver/gpio.h"
+#include "esp_log.h"
+#include "rom/ets_sys.h"
+
+static const char *TAG = "LED";
+#define BLINK_GPIO 8
+#define GPIO_OUTPUT_PIN_SEL  (1ULL<<BLINK_GPIO)
+static inline void __nop(void) {  
+    __asm__ volatile ("nop");  
+}
+//T0H    250-550 ns取 300 6.25*48=300
+//T1L    300-600 ns取 300 6.25*48=300
+void delay_25ns(void)  //160 000 000MHZ     一个机器指令周期要耗时6.25ns
+{
+	__nop();__nop();__nop();__nop();
+}
+
+void delay_400ns(void)  //64个
+{
+	uint8_t i;
+    for(i=10;i>0;i--)
+    {
+        delay_25ns();
+    }
+}
+//T0L    700-1000 ns取 900 6.25*144=300
+//T1H    650-950  ns取 900 6.25*144=300
+void delay_800ns(void)  //   一个机器指令周期要耗时6.25ns
+{
+	uint8_t i;
+    for(i=25;i>0;i--)
+    {
+        delay_25ns();
+    }
+	
+}
+
+
+/*********************************
+函数名：RGB_Reset
+函数功能：RGB复位信号
+形参：void
+返回值：void
+**********************************/
+void RGB_Reset(void)
+{
+    // ESP_LOGI(TAG, "test7");
+	gpio_set_level(BLINK_GPIO, 0);
+    // rt_pin_write(RT_BSP_LED_PIN, PIN_LOW);
+	//ets_delay_us(700);
+    uint8_t i;
+    for(i=253;i>0;i--)
+    {
+        delay_800ns();
+    }
+}
+
+/*********************************
+函数名：RGB_Send0
+函数功能：RGB发送0
+形参：void
+返回值：void
+**********************************/
+void RGB_Send0()
+{
+    // ESP_LOGI(TAG, "test6");
+    gpio_set_level(BLINK_GPIO, 1);
+	// rt_pin_write(RT_BSP_LED_PIN, PIN_HIGH);
+	delay_400ns(); //64
+    gpio_set_level(BLINK_GPIO, 0);
+	// rt_pin_write(RT_BSP_LED_PIN, PIN_LOW);
+	delay_800ns();//136
+}
+/*********************************
+函数名：RGB_Send1
+函数功能：RGB发送1
+形参：void
+返回值：void
+**********************************/
+void RGB_Send1()
+{
+    // ESP_LOGI(TAG, "test5");
+    gpio_set_level(BLINK_GPIO, 1);
+	// rt_pin_write(RT_BSP_LED_PIN, PIN_HIGH);
+	delay_800ns();//128
+    gpio_set_level(BLINK_GPIO, 0);
+	// rt_pin_write(RT_BSP_LED_PIN, PIN_LOW);
+	delay_400ns();//72
+}
+
+/*********************************
+函数名：RGB_Send_Data
+函数功能：RGB发送8位数据
+形参：u8 data需要发送的数据
+返回值：void
+/**********************************/
+void RGB_Send_Data(uint8_t data) 
+{ 
+   ESP_LOGI(TAG, "test4");
+   uint8_t i;
+   for(i=8;i>0;i--) 
+   {
+     if(data & 0x80)//按位与，为真发送1，为假发送零
+     {
+        RGB_Send1();
+     }
+     else
+     {
+        RGB_Send0();
+     }
+     data <<=1;
+   }
+}
+/*********************************
+函数名：Send_GRB
+函数功能：GRB发送24位数据
+形参：u8 G,u8 R,u8 B
+返回值：void
+**********************************/
+void Send_GRB(uint8_t G,uint8_t R,uint8_t B)
+{
+	RGB_Send_Data(G);
+	RGB_Send_Data(R);
+	RGB_Send_Data(B);
+	RGB_Reset();
+    // ESP_LOGI(TAG, "test3");
+}
+
+void main(void)
+{
+    //zero-initialize the config structure.
+    gpio_config_t io_conf = {};
+    //disable interrupt
+    io_conf.intr_type = GPIO_INTR_DISABLE;
+    //set as output mode
+    io_conf.mode = GPIO_MODE_OUTPUT;
+    //bit mask of the pins that you want to set
+    io_conf.pin_bit_mask = GPIO_OUTPUT_PIN_SEL;
+    //disable pull-down mode
+    io_conf.pull_down_en = 1;
+    //disable pull-up mode
+    io_conf.pull_up_en = 0;
+    //configure GPIO with the given settings
+    gpio_config(&io_conf);
+    gpio_set_level(BLINK_GPIO, 0);
+    // rt_pin_mode(BLINK_GPIO, PIN_MODE_OUTPUT);
+    // rt_pin_write(RT_BSP_LED_PIN, PIN_LOW);
+    rt_kprintf("Hello!RGB--LED!\r\n");
+    //Send_GRB(0,0,90);
+    while (1)
+    {
+       // ESP_LOGI(TAG, "test1");
+        Send_GRB(0,0,90);
+        rt_thread_mdelay(2500);
+        //Send_GRB(0, 0, 0);
+        //rt_thread_mdelay(500);
+        Send_GRB(100, 0, 0);
+        //gpio_set_level(BLINK_GPIO, 0);
+        rt_kprintf("While!  RGB--LED!\r\n");
+        rt_thread_mdelay(3000);
+    }
+}

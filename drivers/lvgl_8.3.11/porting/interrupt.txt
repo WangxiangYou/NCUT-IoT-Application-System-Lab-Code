@@ -1,0 +1,276 @@
+/**
+ * @file lv_port_indev_templ.c
+ *
+ */
+
+/*Copy this file as "lv_port_indev.c" and set this value to "1" to enable content*/
+#if 1
+
+/*********************
+ *      INCLUDES
+ *********************/
+#include "lv_port_indev.h"
+#include "lvgl.h"
+#include "xpt2046.h"
+#include "esp_log.h"
+
+static const char *TAG = "screen_app";
+/*********************
+ *      DEFINES
+ *********************/
+
+/**********************
+ *      TYPEDEFS
+ **********************/
+
+/**********************
+ *  STATIC PROTOTYPES
+ **********************/
+
+static void touchpad_init(void);
+static void touchpad_read(lv_indev_drv_t * indev_drv, lv_indev_data_t * data);
+static bool touchpad_is_pressed(void);
+static void touchpad_get_xy(lv_coord_t * x, lv_coord_t * y);
+
+
+/**********************
+ *  STATIC VARIABLES
+ **********************/
+lv_indev_t * indev_touchpad;
+
+static volatile bool touch_irq_triggered = false;
+static rt_sem_t touch_sem = RT_NULL;  // 信号量用于线程同步
+static rt_thread_t touch_thread = RT_NULL;  // 触摸处理线程
+static rt_base_t touch_irq_pin;
+
+// 触摸坐标缓存
+static lv_coord_t touch_x = 0;
+static lv_coord_t touch_y = 0;
+static bool touch_pressed = false;
+
+static int32_t encoder_diff;
+static lv_indev_state_t encoder_state;
+static touch_xpt2046_t touch_dev = NULL;
+/**********************
+ *  中断处理函数
+ **********************/
+
+// IRQ引脚中断回调函数
+static void touch_irq_handler(void *args)
+{
+    // 立即禁用中断，防止重复触发
+    rt_pin_irq_enable(touch_irq_pin, PIN_IRQ_DISABLE);
+    
+    // 短暂延时确认信号稳定性（硬件消抖）
+    rt_hw_us_delay(100);  // 100微秒
+    
+    // 确认信号仍然有效
+    if (rt_pin_read(touch_irq_pin) == PIN_LOW) {
+        // 标记中断触发
+        touch_irq_triggered = true;
+        
+        // 发送信号量唤醒触摸处理线程
+        if (touch_sem != RT_NULL) {
+            rt_sem_release(touch_sem);
+        }
+    } else {
+        // 如果是抖动，重新使能中断
+        rt_pin_irq_enable(touch_irq_pin, PIN_IRQ_ENABLE);
+    }
+}
+
+/**********************
+ *  触摸处理线程函数
+ **********************/
+static void touch_thread_entry(void *parameter)
+{
+    while (1) {
+        // 等待触摸中断信号量
+        if (rt_sem_take(touch_sem, RT_WAITING_FOREVER) == RT_EOK) {
+            // 短延时消抖
+            rt_thread_mdelay(5);
+            
+            // 确认确实是按下（防止抖动）
+            if (rt_pin_read(touch_irq_pin) == PIN_LOW) {
+                touch_pressed = true;
+                
+                // 读取触摸坐标
+                rt_uint16_t x, y;
+                if (touch_xpt2046_read(touch_dev, &x, &y, NULL) == RT_EOK) {
+                    touch_x = x;
+                    touch_y = y;
+                    //ESP_LOGI(TAG, "Touch detected: (%d, %d)", touch_x, touch_y);
+                }
+            } else {
+                // 触摸释放
+                touch_pressed = false;
+                //ESP_LOGI(TAG, "Touch released");
+            }
+            
+            touch_irq_triggered = false;
+            
+            // 重新使能中断（如果支持的话）
+            // 对于大多数MCU，中断在触发后需要重新使能
+            rt_pin_irq_enable(touch_irq_pin, PIN_IRQ_ENABLE);
+        }
+    }
+}
+
+/**********************
+ *  初始化触摸中断
+ **********************/
+static void touch_interrupt_init(void)
+{
+    // 保存IRQ引脚号
+    touch_irq_pin = PKG_XPT2046_IRQ_PIN;
+    
+    // 创建信号量
+    touch_sem = rt_sem_create("touch_sem", 0, RT_IPC_FLAG_FIFO);
+    if (touch_sem == RT_NULL) {
+        ESP_LOGE(TAG, "Failed to create touch semaphore");
+        return;
+    }
+    
+    // 创建触摸处理线程
+    touch_thread = rt_thread_create("touch",
+                                   touch_thread_entry,
+                                   RT_NULL,
+                                   2048,  // 栈大小
+                                   10,    // 优先级
+                                   10);   // 时间片
+    
+    if (touch_thread != RT_NULL) {
+        rt_thread_startup(touch_thread);
+    } else {
+        ESP_LOGE(TAG, "Failed to create touch thread");
+        return;
+    }
+    
+    // 配置IRQ引脚为中断模式
+    rt_pin_mode(touch_irq_pin, PIN_MODE_INPUT_PULLUP);
+    
+    // 注册中断处理函数（下降沿触发：触摸按下时IRQ变低）
+    if (rt_pin_attach_irq(touch_irq_pin, PIN_IRQ_MODE_FALLING, touch_irq_handler, RT_NULL) != RT_EOK) {
+        ESP_LOGE(TAG, "Failed to attach touch IRQ");
+        return;
+    }
+    
+    // 使能中断
+    if (rt_pin_irq_enable(touch_irq_pin, PIN_IRQ_ENABLE) != RT_EOK) {
+        ESP_LOGE(TAG, "Failed to enable touch IRQ");
+        return;
+    }
+    
+    ESP_LOGI(TAG, "Touch interrupt initialized successfully");
+}
+/**********************
+ *      MACROS
+ **********************/
+
+/**********************
+ *   GLOBAL FUNCTIONS
+ **********************/
+
+void lv_port_indev_init(void)
+{
+    static lv_indev_drv_t indev_drv;
+
+    /* 初始化触摸屏设备 */
+    touch_dev = touch_xpt2046_init(PKG_XPT2046_SPI_BUS, 
+                                  PKG_XPT2046_CS_PIN, 
+                                  PKG_XPT2046_IRQ_PIN,
+                                  PKG_XPT2046_MIN_RAW_X,
+                                  PKG_XPT2046_MIN_RAW_Y,
+                                  PKG_XPT2046_MAX_RAW_X,
+                                  PKG_XPT2046_MAX_RAW_Y,
+                                  PKG_XPT2046_RANGE_X,
+                                  PKG_XPT2046_RANGE_Y);
+    
+    if (!touch_dev) {
+        ESP_LOGI(TAG, "XPT2046 touch init failed");
+    } else {
+        ESP_LOGI(TAG, "XPT2046 touch init successfully");
+    }
+    
+    /* 初始化触摸中断 */
+    touch_interrupt_init();
+    
+    /* 注册输入设备 */
+    lv_indev_drv_init(&indev_drv);
+    indev_drv.type = LV_INDEV_TYPE_POINTER;
+    indev_drv.read_cb = touchpad_read;
+    indev_touchpad = lv_indev_drv_register(&indev_drv);
+}
+
+/**********************
+ *   STATIC FUNCTIONS
+ **********************/
+
+/*------------------
+ * Touchpad
+ * -----------------*/
+
+/*Initialize your touchpad*/
+static void touchpad_init(void)
+{
+    /*Your code comes here*/
+}
+
+/*Will be called by the library to read the touchpad*/
+static void touchpad_read(lv_indev_drv_t * indev_drv, lv_indev_data_t * data)
+{
+    // 直接使用中断线程更新的坐标和状态
+    data->point.x = touch_x;
+    data->point.y = touch_y;
+    data->state = touch_pressed ? LV_INDEV_STATE_PR : LV_INDEV_STATE_REL;
+    
+    // 可选：调试信息
+    // static bool last_state = false;
+    // if (touch_pressed != last_state) {
+    //     if (touch_pressed) {
+    //         ESP_LOGI(TAG, "LVGL - Touch pressed at (%d, %d)", touch_x, touch_y);
+    //     } else {
+    //         ESP_LOGI(TAG, "LVGL - Touch released");
+    //     }
+    //     last_state = touch_pressed;
+    // }
+}
+
+/*Return true is the touchpad is pressed*/
+// #define DEBOUNCE_MS 30  // 防抖时间30ms
+
+// static bool touchpad_is_pressed(void)
+// {
+//     static uint32_t last_time = 0;
+//     uint32_t now = rt_tick_get();
+    
+//     // 检测到按下（IRQ为低电平）
+//     if (rt_pin_read(PKG_XPT2046_IRQ_PIN) == PIN_LOW) {
+//         // 检查时间间隔（防抖）
+//         if (now - last_time >= rt_tick_from_millisecond(DEBOUNCE_MS)) {
+//             last_time = now;
+//             return true;  // 有效按压
+//         }
+//     }
+//     return false;  // 未按下或抖动中
+// }
+
+// /*Get the x and y coordinates if the touchpad is pressed*/
+// static void touchpad_get_xy(lv_coord_t *x, lv_coord_t *y)
+// {
+//     rt_uint16_t touch_x, touch_y;
+//     if (touch_xpt2046_read(touch_dev, &touch_x, &touch_y, NULL) == RT_EOK) {
+//         *x = touch_x;
+//         *y = touch_y;
+//     } else {
+//         *x = 0;
+//         *y = 0;
+//     }
+// }
+
+
+#else /*Enable this file at the top*/
+
+/*This dummy typedef exists purely to silence -Wpedantic.*/
+typedef int keep_pedantic_happy;
+#endif

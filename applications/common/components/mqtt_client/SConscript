@@ -1,0 +1,17 @@
+# mqtt_client 组件 —— 帧级 MQTT 客户端
+#
+# 装配：清单写 mqtt_client。必须同时写 net_port（收帧分发 + 发送 + L3 信息）。
+#
+# 依赖 net_port，不依赖 net_sta —— 换任何网络设备都不需要改本组件。
+# 不建线程：connect/publish/poll 全部由 app 主循环同步调用，
+# 这样"谁在什么时候访问网络"由 app 决定，不会多出一条说不清优先级的线程。
+
+from building import *
+
+cwd     = GetCurrentDir()
+src     = ['mqtt_client.c']
+CPPPATH = [cwd, cwd + '/../../iface', cwd + '/../net_port']
+
+group = DefineGroup('mqtt_client', src, depend=['PKG_MQTT_CLIENT'], CPPPATH=CPPPATH)
+
+Return('group')

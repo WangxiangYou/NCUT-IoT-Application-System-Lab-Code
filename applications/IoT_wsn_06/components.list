@@ -1,0 +1,50 @@
+# IoT_wsn_06 装配清单 —— 智能教室节能 + 图书馆座位管理（ThingsPanel 演示）
+#
+# 与 IoT_wsn_05_TP 完全相同的组件装配，共用 applications/common 组件，不复制。
+# 差异只在应用层：temperature 键名、无本地 auto-AC、PIR 60s（2026-11-28 调整）、
+# 上报 30s（2026-11-28 调整）、PINGREQ keepalive 30s、芯片结温自保护（>=80℃ 风扇 70%）、
+# MQTT 状态灯（断连闪红/在线暗绿，indicator_status.c）。
+#
+#   net_port          WiFi 数据面：帧分发（独占 sta_netif_rx）、发送、L3 通道
+#   net_sta           STA：关联 -> DHCP -> ARP -> UP
+#   mqtt_client       帧级 TCP + MQTT；PINGREQ 保活按 keepalive_s（本固件 30s）
+#
+#   传感器（遥测 + 属性双上报）：
+#   sensor_ldr        光敏 -> visible_light (lux)      图书馆座位判断输入
+#   sensor_dht11      温湿度 -> temperature / humidity  教室节能输入
+#   sensor_chip_temp  结温 -> chip_temp (℃)             本地自保护输入
+#   sensor_pir        人体红外 -> event motionDetected  无人判定输入（60s 边沿去重）
+#
+#   执行器（用户层命令下发）：
+#   actuator_servo    舵机 (GPIO15)  <- control_servo.angle（0 开 / 180 关）
+#   actuator_relay    继电器 (GPIO10) <- control_relay.target_state（灯光）
+#   actuator_fan      风扇 (GPIO20)   <- control_fan.speed；自保护时本地强制 70
+#   actuator_ir       红外 (UART1)    <- control_ac.code（码表 0-15）
+#
+#   运行设施：
+#   run_log / run_task / run_time
+#   run_ipc         事件集（RGB 状态灯线程用）
+#   indicator_rgb   板载 WS2812B：断连闪红 / 在线暗绿
+#                   （底层 drv_rgb.c 由固件 src 提供，见 SConscript）
+#
+# 互斥：本清单不含 net_ap / net_prov。与 05_TP 不可同时为 1（各只有一个 main）。
+
+net_port
+net_sta
+mqtt_client
+
+sensor_ldr
+sensor_dht11
+sensor_chip_temp
+sensor_pir
+
+actuator_servo
+actuator_relay
+actuator_fan
+actuator_ir
+
+run_log
+run_task
+run_time
+run_ipc
+indicator_rgb

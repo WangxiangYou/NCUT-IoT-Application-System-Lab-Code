@@ -1,0 +1,15 @@
+# actuator_fan 组件 —— 风扇
+#
+# 装配：清单写 actuator_fan。
+# 驱动 drv_fan.c 现阶段由固件 src 提供。
+# 取值域 0..100；驱动对 1..11 有起转补偿，本组件不隐藏该行为。
+
+from building import *
+
+cwd     = GetCurrentDir()
+src     = ['actuator_fan.c']
+CPPPATH = [cwd, cwd + '/../../iface', cwd + '/../../driver']
+
+group = DefineGroup('actuator_fan', src, depend=['PKG_ACTUATOR_FAN'], CPPPATH=CPPPATH)
+
+Return('group')

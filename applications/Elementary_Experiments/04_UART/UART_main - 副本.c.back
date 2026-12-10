@@ -1,0 +1,107 @@
+/***********************************************************************
+ * 这个例子是UART串口应用
+ * 效果：先通过串口输出自定义字符串
+ *      然后，将串口接收到的数据再错位串口输出
+ * rtconfig.h中关于串口的宏定义如下：
+ * #define RT_BSP_UART_PORT 0
+ * #define RT_BSP_UART_TX_PIN 16
+ * #define RT_BSP_UART_RX_PIN 17
+ * UART相关参数设置在/drivers/drv_uart.c中配置，
+ * 波特率是115200,8位数据、1位停止、无奇偶校验
+************************************************************************/
+
+#include <rtthread.h>
+#include <rtdevice.h>
+#include <board.h>
+
+/* 全局变量 */
+static rt_device_t uart_dev = NULL;    // 串口设备句柄
+
+/**
+ * @brief 串口初始化函数
+ * 查找并打开默认串口设备用于调试输出
+ */
+static void uart_init(void) {
+    uart_dev = rt_device_find("uart");
+    if (uart_dev) rt_device_open(uart_dev, RT_DEVICE_FLAG_STREAM | RT_DEVICE_FLAG_INT_RX);
+                                           /*    流模式      */          /*  中断接收模式  */ 
+}
+
+
+/**
+ * @brief 串口设置--修改函数,如波特率
+ * 使用直接调用驱动ops的方法，绕过RT-Thread框架限制
+ * 
+ * 原理：rt_device_control框架对CONFIG命令有保护，
+ * 但直接调用serial->ops->control可以绕过此限制
+ */
+static void uart_config_update(void) {
+    struct serial_configure config = RT_SERIAL_CONFIG_DEFAULT;  /* 初始化配置参数 */
+
+     if (uart_dev == RT_NULL) {
+        return;
+    }
+
+    /* step1：准备新配置参数 */
+    config.baud_rate = BAUD_RATE_57600;        //修改波特率为 57600
+    config.data_bits = DATA_BITS_8;           //数据位 8
+    config.stop_bits = STOP_BITS_1;           //停止位 1
+    config.bufsz     = 128;                   //修改缓冲区 buff size 为 128
+    config.parity    = PARITY_NONE;           //无奇偶校验位
+
+    /* step2：获取serial_device并直接调用control函数。传入命令控制字，与控制参数 */
+     struct rt_serial_device *serial = (struct rt_serial_device *)uart_dev;
+    
+    if (serial == NULL || serial->ops == NULL || serial->ops->control == NULL) {
+        return;
+    }
+    
+    /* 直接调用驱动的control函数，绕过rt_device_control框架 */
+    serial->ops->control(serial, RT_DEVICE_CTRL_CONFIG, &config);
+    
+    /* 关闭和重新打开设备以稳定新的波特率 */
+    rt_device_close(uart_dev);
+    rt_thread_mdelay(100);
+    rt_device_open(uart_dev, RT_DEVICE_FLAG_STREAM | RT_DEVICE_FLAG_INT_RX);
+    rt_thread_mdelay(100);
+}
+
+/**
+ * @brief 串口输出函数
+ * 通过串口发送字符串数据
+ * @param str 要发送的字符串
+ */
+static void uart_print(const char *str) {
+    if (uart_dev) rt_device_write(uart_dev, 0, str, rt_strlen(str));
+}
+void main(void)
+{
+    uart_init();  /* 初始化调试接口 */
+
+     /* 在115200波特率下输出初始信息 */
+    uart_print("Hello UART! \r\n");  // 用串口输出字符串
+    uart_print("This is a sample program! \r\n");
+    uart_print("The baud rate is 115200!\r\n");
+
+    rt_thread_mdelay(200);
+
+    uart_config_update();  /* 调用函数修改波特率 */
+
+    /* 波特率已修改为57600，以下消息将以57600发送 */
+    rt_thread_mdelay(200);
+    uart_print("Hello UART! \r\n");  // 用串口输出字符串
+    uart_print("Now the baud rate is 57600! \r\n");
+
+    /* Echo循环 - 将接收的字符+1后发送回去 */
+    char ch;
+    while(1)
+    {
+        if(rt_device_read(uart_dev, -1, &ch, 1) ==1)
+        {
+            /* 读取到的数据通过串口错位输出 */
+            ch = ch + 1;
+            rt_device_write(uart_dev, 0, &ch, 1);
+        }        
+        rt_thread_mdelay(5);        
+    }      
+}

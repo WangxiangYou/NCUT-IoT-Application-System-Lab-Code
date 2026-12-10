@@ -1,0 +1,514 @@
+/*
+ * Copyright (c) 2006-2022, RT-Thread Development Team
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Change Logs:
+ * Date           Author       Notes
+ * 2022-08-04     tangzz98     first version
+ * 2024-01-20     AI Assistant enhanced for multi-uart support
+ *
+ */
+
+#include <rtthread.h>
+#include <rtdevice.h>
+
+#ifdef RT_USING_SERIAL_V1
+
+#include "driver/uart.h"
+#include "hal/uart_hal.h"
+#include "soc/uart_periph.h"
+#include "sdkconfig.h"
+#include "drv_uart.h"
+#include "esp_log.h"
+
+static const char *TAG = "UART_drv";
+#ifdef CONFIG_UART_ISR_IN_IRAM
+#define UART_ISR_ATTR     IRAM_ATTR
+#else
+#define UART_ISR_ATTR
+#endif
+
+/* Convert RT-Thread ms to FreeRTOS ticks */
+#ifndef portTICK_PERIOD_MS
+#define portTICK_PERIOD_MS 1  /* 如果没有定义，假设1ms=1tick */
+#endif
+#define RT_MS_TO_TICKS(ms) ((ms) / portTICK_PERIOD_MS)
+
+/* UART hardware context */
+typedef struct
+{
+    uart_hal_context_t hal_ctx;
+    rt_bool_t is_initialized;
+    rt_base_t tx_pin;
+    rt_base_t rx_pin;
+} mcu_uart_hw_context_t;
+
+/* Serial device context */
+typedef struct
+{
+    struct rt_serial_device serial_dev;
+    mcu_uart_hw_context_t hw_ctx;
+    rt_ubase_t uart_port;
+} mcu_serial_device_t;
+
+/* Global variables */
+static mcu_serial_device_t mcu_serial_devices[UART_PORT_MAX];
+
+/* Default UART configuration */
+static const mcu_uart_config_t default_uart_config[UART_PORT_MAX] = {
+    [UART0_PORT] = {
+        .baud_rate = 115200,
+        .data_bits = UART_DATA_8_BITS,
+        .stop_bits = UART_STOP_BITS_1,
+        .parity = UART_PARITY_DISABLE,
+        .buf_size = 256,
+        .tx_pin = RT_BSP_UART0_TX_PIN,
+        .rx_pin = RT_BSP_UART0_RX_PIN,
+    },
+    [UART1_PORT] = {
+        .baud_rate = 115200,
+        .data_bits = UART_DATA_8_BITS,
+        .stop_bits = UART_STOP_BITS_1,
+        .parity = UART_PARITY_DISABLE,
+        .buf_size = 256,
+        .tx_pin = RT_BSP_UART1_TX_PIN,
+        .rx_pin = RT_BSP_UART1_RX_PIN,
+    }
+};
+
+/* UART hardware instances */
+static uart_dev_t *uart_instances[] = {
+    &UART0,
+    &UART1,
+};
+
+static void UART_ISR_ATTR mcu_uart_rx_intr_handler(void *param)
+{
+    uint32_t uart_intr_status;
+    mcu_serial_device_t *mcu_serial;
+    uart_port_t port;
+    
+    rt_interrupt_enter();
+    
+    mcu_serial = (mcu_serial_device_t *)param;
+    port = (uart_port_t)mcu_serial->uart_port;
+    
+    if (port >= UART_PORT_MAX || !mcu_serial->hw_ctx.is_initialized)
+    {
+        rt_interrupt_leave();
+        return;
+    }
+    
+    uart_intr_status = uart_hal_get_intsts_mask(&mcu_serial->hw_ctx.hal_ctx);
+    
+    if (uart_intr_status != 0)
+    {
+        if (uart_intr_status & UART_INTR_RXFIFO_FULL)
+        {
+            rt_hw_serial_isr(&mcu_serial->serial_dev, RT_SERIAL_EVENT_RX_IND);
+        }
+        uart_hal_clr_intsts_mask(&mcu_serial->hw_ctx.hal_ctx, uart_intr_status);
+    }
+    
+    rt_interrupt_leave();
+}
+
+/* 内部配置函数 */
+static rt_err_t mcu_uart_internal_configure(struct rt_serial_device *serial, struct serial_configure *cfg)
+{
+    mcu_serial_device_t *mcu_serial;
+    uart_port_t port;
+    uart_config_t uart_config;
+    
+    if (serial == RT_NULL || cfg == RT_NULL)
+    {
+        return -RT_EINVAL;
+    }
+    
+    mcu_serial = rt_container_of(serial, mcu_serial_device_t, serial_dev);
+    port = (uart_port_t)mcu_serial->uart_port;
+    
+    if (port >= UART_PORT_MAX || !mcu_serial->hw_ctx.is_initialized)
+    {
+        return -RT_ERROR;
+    }
+    
+    /* Convert RT-Thread serial config to ESP32 UART config */
+    uart_config.baud_rate = cfg->baud_rate;
+    
+    switch (cfg->data_bits)
+    {
+    case DATA_BITS_5: uart_config.data_bits = UART_DATA_5_BITS; break;
+    case DATA_BITS_6: uart_config.data_bits = UART_DATA_6_BITS; break;
+    case DATA_BITS_7: uart_config.data_bits = UART_DATA_7_BITS; break;
+    case DATA_BITS_8: uart_config.data_bits = UART_DATA_8_BITS; break;
+    default: uart_config.data_bits = UART_DATA_8_BITS; break;
+    }
+    
+    switch (cfg->stop_bits)
+    {
+    case STOP_BITS_1: uart_config.stop_bits = UART_STOP_BITS_1; break;
+    case STOP_BITS_2: uart_config.stop_bits = UART_STOP_BITS_2; break;
+    default: uart_config.stop_bits = UART_STOP_BITS_1; break;
+    }
+    
+    switch (cfg->parity)
+    {
+    case PARITY_NONE: uart_config.parity = UART_PARITY_DISABLE; break;
+    case PARITY_ODD: uart_config.parity = UART_PARITY_ODD; break;
+    case PARITY_EVEN: uart_config.parity = UART_PARITY_EVEN; break;
+    default: uart_config.parity = UART_PARITY_DISABLE; break;
+    }
+    
+    uart_config.flow_ctrl = UART_HW_FLOWCTRL_DISABLE;
+    uart_config.source_clk = UART_SCLK_DEFAULT;
+    
+    /* Apply UART configuration */
+    if (uart_param_config(port, &uart_config) != ESP_OK)
+    {
+        return -RT_ERROR;
+    }
+    
+    return RT_EOK;
+}
+
+static rt_err_t mcu_uart_control(struct rt_serial_device *serial, int cmd, void *arg)
+{
+    mcu_serial_device_t *mcu_serial;
+    uart_port_t port;
+    
+    if (serial == RT_NULL)
+    {
+        return -RT_EINVAL;
+    }
+    
+    mcu_serial = rt_container_of(serial, mcu_serial_device_t, serial_dev);
+    port = (uart_port_t)mcu_serial->uart_port;
+    
+    if (port >= UART_PORT_MAX || !mcu_serial->hw_ctx.is_initialized)
+    {
+        return -RT_ERROR;
+    }
+    
+    switch (cmd)
+    {
+    case RT_DEVICE_CTRL_CLR_INT:
+        /* Disable RX interrupt */
+        uart_hal_disable_intr_mask(&mcu_serial->hw_ctx.hal_ctx, UART_INTR_RXFIFO_FULL);
+        break;
+        
+    case RT_DEVICE_CTRL_SET_INT:
+        /* Enable RX interrupt */
+        uart_hal_ena_intr_mask(&mcu_serial->hw_ctx.hal_ctx, UART_INTR_RXFIFO_FULL);
+        break;
+        
+    case RT_DEVICE_CTRL_CONFIG:
+        if (arg != RT_NULL)
+        {
+            return mcu_uart_internal_configure(serial, (struct serial_configure *)arg);
+        }
+        break;
+        
+    default:
+        break;
+    }
+    
+    return RT_EOK;
+}
+
+static int mcu_uart_putc(struct rt_serial_device *serial, char c)
+{
+    mcu_serial_device_t *mcu_serial;
+    uart_port_t port;
+    uint32_t write_size = 0;
+    
+    if (serial == RT_NULL)
+    {
+        return 0;
+    }
+    
+    mcu_serial = rt_container_of(serial, mcu_serial_device_t, serial_dev);
+    port = (uart_port_t)mcu_serial->uart_port;
+    
+    if (port >= UART_PORT_MAX || !mcu_serial->hw_ctx.is_initialized)
+    {
+        return 0;
+    }
+    
+    do
+    {
+        uart_hal_write_txfifo(&mcu_serial->hw_ctx.hal_ctx, (const uint8_t *)&c, 1, &write_size);
+    } while (write_size == 0);
+    
+    return 1;
+}
+
+static int mcu_uart_getc(struct rt_serial_device *serial)
+{
+    mcu_serial_device_t *mcu_serial;
+    uart_port_t port;
+    uint8_t c;
+    int len;
+    
+    if (serial == RT_NULL)
+    {
+        return -1;
+    }
+    
+    mcu_serial = rt_container_of(serial, mcu_serial_device_t, serial_dev);
+    port = (uart_port_t)mcu_serial->uart_port;
+    
+    if (port >= UART_PORT_MAX || !mcu_serial->hw_ctx.is_initialized)
+    {
+        return -1;
+    }
+    
+    len = uart_hal_get_rxfifo_len(&mcu_serial->hw_ctx.hal_ctx);
+    if (len == 0)
+    {
+        return -1;
+    }
+    else
+    {
+        len = 1;
+        uart_hal_read_rxfifo(&mcu_serial->hw_ctx.hal_ctx, &c, &len);
+        return (int)c;
+    }
+}
+
+static const struct rt_uart_ops mcu_uart_ops =
+{
+    mcu_uart_internal_configure,
+    mcu_uart_control,
+    mcu_uart_putc,
+    mcu_uart_getc,
+    RT_NULL,
+};
+
+/* Application interface functions */
+rt_err_t mcu_uart_port_configure(rt_ubase_t uart_port, mcu_uart_config_t *config)
+{
+    mcu_serial_device_t *mcu_serial;
+    uart_config_t uart_config;
+    
+    if (uart_port >= UART_PORT_MAX || config == RT_NULL)
+    {
+        return -RT_EINVAL;
+    }
+    
+    mcu_serial = &mcu_serial_devices[uart_port];
+    
+    if (!mcu_serial->hw_ctx.is_initialized)
+    {
+        return -RT_ERROR;
+    }
+    
+    /* Convert to ESP32 UART config */
+    uart_config.baud_rate = config->baud_rate;
+    uart_config.data_bits = config->data_bits;
+    uart_config.stop_bits = config->stop_bits;
+    uart_config.parity = config->parity;
+    uart_config.flow_ctrl = UART_HW_FLOWCTRL_DISABLE;
+    uart_config.source_clk = UART_SCLK_DEFAULT;
+    
+    if (uart_param_config(uart_port, &uart_config) != ESP_OK)
+    {
+        return -RT_ERROR;
+    }
+    
+    /* Update pin configuration if different */
+    if (mcu_serial->hw_ctx.tx_pin != config->tx_pin || 
+        mcu_serial->hw_ctx.rx_pin != config->rx_pin)
+    {
+        mcu_serial->hw_ctx.tx_pin = config->tx_pin;
+        mcu_serial->hw_ctx.rx_pin = config->rx_pin;
+        
+        if (uart_set_pin(uart_port, config->tx_pin, config->rx_pin, 
+                        UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE) != ESP_OK)
+        {
+            return -RT_ERROR;
+        }
+    }
+    
+    return RT_EOK;
+}
+
+rt_err_t mcu_uart_deinit(rt_ubase_t uart_port)
+{
+    mcu_serial_device_t *mcu_serial;
+    
+    if (uart_port >= UART_PORT_MAX)
+    {
+        return -RT_EINVAL;
+    }
+    
+    mcu_serial = &mcu_serial_devices[uart_port];
+    
+    if (!mcu_serial->hw_ctx.is_initialized)
+    {
+        return RT_EOK;
+    }
+    
+    /* Disable UART */
+    uart_disable_rx_intr(uart_port);
+    uart_driver_delete(uart_port);
+    
+    mcu_serial->hw_ctx.is_initialized = RT_FALSE;
+    
+    return RT_EOK;
+}
+
+struct rt_serial_device *mcu_uart_get_device(rt_ubase_t uart_port)
+{
+    if (uart_port >= UART_PORT_MAX)
+    {
+        return RT_NULL;
+    }
+    
+    return &mcu_serial_devices[uart_port].serial_dev;
+}
+
+rt_device_t mcu_uart_get_rt_device(rt_ubase_t uart_port)
+{
+    if (uart_port >= UART_PORT_MAX)
+    {
+        return RT_NULL;
+    }
+    
+    return (rt_device_t)&mcu_serial_devices[uart_port].serial_dev;
+}
+
+rt_err_t mcu_uart_send(rt_ubase_t uart_port, const rt_uint8_t *data, rt_size_t size)
+{
+    mcu_serial_device_t *mcu_serial;
+    
+    if (uart_port >= UART_PORT_MAX || data == RT_NULL || size == 0)
+    {
+        return -RT_EINVAL;
+    }
+    
+    mcu_serial = &mcu_serial_devices[uart_port];
+    
+    if (!mcu_serial->hw_ctx.is_initialized)
+    {
+        return -RT_ERROR;
+    }
+    
+    rt_size_t written = uart_write_bytes(uart_port, (const char *)data, size);
+    return written == size ? RT_EOK : -RT_ERROR;
+}
+
+rt_err_t mcu_uart_receive(rt_ubase_t uart_port, rt_uint8_t *buffer, rt_size_t size, rt_int32_t timeout)
+{
+    mcu_serial_device_t *mcu_serial;
+    int length;
+    
+    if (uart_port >= UART_PORT_MAX || buffer == RT_NULL || size == 0)
+    {
+        return -RT_EINVAL;
+    }
+    
+    mcu_serial = &mcu_serial_devices[uart_port];
+    
+    if (!mcu_serial->hw_ctx.is_initialized)
+    {
+        return -RT_ERROR;
+    }
+    
+    /* 使用自定义的转换宏 */
+    length = uart_read_bytes(uart_port, buffer, size, RT_MS_TO_TICKS(timeout));
+    
+    return length > 0 ? RT_EOK : -RT_ERROR;
+}
+
+int rt_hw_uart_init(void)
+{
+    rt_uint32_t i;
+    int intr_alloc_flags = 0;
+    char uart_name[RT_NAME_MAX];
+    
+#if CONFIG_UART_ISR_IN_IRAM
+    intr_alloc_flags = ESP_INTR_FLAG_IRAM;
+#endif
+
+    /* Initialize each UART port */
+    for (i = 0; i < UART_PORT_MAX; i++)
+    {
+        mcu_serial_device_t *mcu_serial = &mcu_serial_devices[i];
+        uart_intr_config_t uart_intr;
+        
+        /* Initialize hardware context */
+        mcu_serial->hw_ctx.hal_ctx.dev = uart_instances[i];
+        mcu_serial->hw_ctx.tx_pin = default_uart_config[i].tx_pin;
+        mcu_serial->hw_ctx.rx_pin = default_uart_config[i].rx_pin;
+        mcu_serial->uart_port = i;
+        
+        /* Configure UART parameters */
+        uart_config_t uart_config = {
+            .baud_rate = default_uart_config[i].baud_rate,
+            .data_bits = default_uart_config[i].data_bits,
+            .parity = default_uart_config[i].parity,
+            .stop_bits = default_uart_config[i].stop_bits,
+            .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
+            .source_clk = UART_SCLK_PLL_F80M, 
+        };
+        
+        if (uart_param_config(i, &uart_config) != ESP_OK)
+        {
+            ESP_LOGI(TAG,"UART%d param config failed!\n", i);
+            continue;
+        }
+        
+        /* Set UART pins */
+        if (uart_set_pin(i, mcu_serial->hw_ctx.tx_pin, mcu_serial->hw_ctx.rx_pin, 
+                        UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE) != ESP_OK)
+        {
+            ESP_LOGI(TAG,"UART%d pin config failed!\n", i);
+            continue;
+        }
+        
+        
+        /* Configure interrupts */
+        uart_intr.intr_enable_mask = UART_INTR_RXFIFO_FULL;
+        uart_intr.rxfifo_full_thresh = 1;
+        
+        if (uart_intr_config(i, &uart_intr) != ESP_OK)
+        {
+            ESP_LOGI(TAG,"UART%d intr config failed!\n", i);
+            continue;
+        }
+        
+        /* Allocate interrupt */
+        if (esp_intr_alloc(uart_periph_signal[i].irq, intr_alloc_flags, 
+                          mcu_uart_rx_intr_handler, (void *)mcu_serial, NULL) != ESP_OK)
+        {
+            ESP_LOGI(TAG,"UART%d intr alloc failed!\n", i);
+            continue;
+        }
+        
+        /* Initialize serial device */
+        mcu_serial->serial_dev.ops = &mcu_uart_ops;
+        mcu_serial->serial_dev.config = (struct serial_configure)RT_SERIAL_CONFIG_DEFAULT;
+        mcu_serial->serial_dev.config.baud_rate = default_uart_config[i].baud_rate;
+        mcu_serial->hw_ctx.is_initialized = RT_TRUE;
+        
+        /* Register serial device */
+        rt_snprintf(uart_name, sizeof(uart_name), "uart%d", i);
+        if (rt_hw_serial_register(&mcu_serial->serial_dev, uart_name, 
+                                 RT_DEVICE_FLAG_RDWR | RT_DEVICE_FLAG_INT_RX, 
+                                 (void *)i) != RT_EOK)
+        {
+            ESP_LOGI(TAG,"UART%d register failed!\n", i);
+            continue;
+        }
+        
+        ESP_LOGI(TAG,"UART%d initialized: TX=%d, RX=%d, Baud=%d\n", 
+                  i, mcu_serial->hw_ctx.tx_pin, mcu_serial->hw_ctx.rx_pin, 
+                  default_uart_config[i].baud_rate);
+    }
+    
+    return RT_EOK;
+}
+INIT_DEVICE_EXPORT(rt_hw_uart_init);
+#endif /* RT_USING_SERIAL_V1 */

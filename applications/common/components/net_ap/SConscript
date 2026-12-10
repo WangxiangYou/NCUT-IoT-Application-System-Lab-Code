@@ -1,0 +1,21 @@
+# net_ap 组件 —— AP 网络设备（热点 + 帧级 DHCP/ARP 服务器）
+#
+# 装配：清单写 net_ap。同时必须写：
+#   net_port  —— 帧发送与字节序/校验和工具
+#   run_task  —— ap_tx 发送线程（堆分配栈，替代旧实现的 1280 B 静态栈）
+#   run_time  —— run_delay_ms
+#   run_log   —— 日志
+#
+# 互斥：不能与 net_sta 同时出现（装配器会终止构建）。
+# 独占符号：ap_dhcpd_rx（BSP 的 AP 数据帧入口弱符号）。
+# 若同时装配 net_prov，由它独占 ap_http_rx，两者互不冲突。
+
+from building import *
+
+cwd     = GetCurrentDir()
+src     = ['net_ap.c']
+CPPPATH = [cwd, cwd + '/../../iface', cwd + '/../net_port']
+
+group = DefineGroup('net_ap', src, depend=['PKG_NET_AP'], CPPPATH=CPPPATH)
+
+Return('group')

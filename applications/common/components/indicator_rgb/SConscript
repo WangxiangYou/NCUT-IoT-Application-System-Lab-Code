@@ -1,0 +1,16 @@
+# indicator_rgb 组件 —— 板载 WS2812B
+#
+# 装配：清单写 indicator_rgb。
+# 驱动 drv_rgb.c 现阶段由固件 src 提供。
+# 不装配时任何 indicator_show(&dev_rgb, ...) 都无法链接——
+# 这正是要的效果：需要灯就装组件，不需要就不要引用，而不是塞空实现。
+
+from building import *
+
+cwd     = GetCurrentDir()
+src     = ['indicator_rgb.c']
+CPPPATH = [cwd, cwd + '/../../iface', cwd + '/../../driver']
+
+group = DefineGroup('indicator_rgb', src, depend=['PKG_INDICATOR_RGB'], CPPPATH=CPPPATH)
+
+Return('group')

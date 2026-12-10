@@ -1,0 +1,21 @@
+# run_log 组件 —— 串行化日志
+#
+# 装配方式：装配器定义 PKG_RUN_LOG 后本组件才进入构建。
+# 未定义时 depend 不成立，src 为空，不产生任何符号与静态 RAM
+# ——这正是"即插即用"的物理保证：不用它的固件里没有它。
+#
+# 依赖：零。本组件只依赖内核本身（rt_mutex / rt_kprintf），
+# 不依赖任何设备接口或其他组件，因此可以被任何固件单独装配。
+#
+# 对外头文件在 ../../iface/run_log.h，CPPPATH 同时给出 iface 目录，
+# 使组件内部可以 #include "run_log.h" 而不必写相对路径。
+
+from building import *
+
+cwd     = GetCurrentDir()
+src     = ['run_log.c']
+CPPPATH = [cwd, cwd + '/../../iface']
+
+group = DefineGroup('run_log', src, depend=['PKG_RUN_LOG'], CPPPATH=CPPPATH)
+
+Return('group')

@@ -1,0 +1,726 @@
+from building import *
+
+cwd = GetCurrentDir()
+rtt_root = cwd + '/../../..'
+
+src = []
+path = []
+
+esp32c6_path = [
+                cwd + '/hal/esp32c6/include',
+                cwd + '/hal/include',
+                cwd + '/hal/platform_port/include',
+                cwd + '/esp_system/include',
+                cwd + '/esp_system/include/esp_private',
+                cwd + '/esp_system/port/include',
+                cwd + '/esp_system/port/include/private',  
+                cwd + '/bootloader_support/include', 
+                cwd + '/bootloader_support/bootloader_flash/include',      
+                cwd + '/bootloader_support/private_include',
+                cwd + '/esp_common/include',
+                cwd + '/driver/gpio/include',
+                cwd + '/driver/gptimer/include',
+                cwd + '/driver/uart/include',
+                cwd + '/driver/ledc/include',
+                cwd + '/driver/rmt/include',
+                cwd + '/driver/spi/include',
+                cwd + '/driver/i2c/include',
+                cwd + '/driver/include',     
+                cwd + '/driver/temperature_sensor/include',     
+                cwd + '/efuse/include',
+                cwd + '/efuse/esp32c6/include', 
+                cwd + '/efuse/esp32c6/private_include',     
+                cwd + '/riscv/include',
+                cwd + '/heap/include',
+                cwd + '/heap/tlsf', 
+                cwd + '/soc/include',
+                cwd + '/soc/esp32c6/include',  
+                cwd + '/spi_flash/include',
+                cwd + '/spi_flash/include/spi_flash',
+                cwd + '/mbedtls/port/include',           
+                cwd + '/mbedtls/mbedtls/include',
+                cwd + '/wpa_supplicant/include',
+                cwd + '/wpa_supplicant/port',
+                cwd + '/wpa_supplicant/port/include',
+                cwd + '/wpa_supplicant/esp_supplicant/include',
+                cwd + '/wpa_supplicant/esp_supplicant/src',
+                cwd + '/wpa_supplicant/src',
+                cwd + '/wpa_supplicant/src/utils',
+                cwd + '/wpa_supplicant/src/crypto',
+                cwd + '/wpa_supplicant/src/common',
+                cwd + '/mbedtls/mbedtls/library',                 
+                cwd + '/mbedtls/esp_crt_bundle/include',
+                cwd + '/mbedtls/port/aes/dma/include',
+                cwd + '/mbedtls/port/sha/dma/include',
+                cwd + '/log/include',
+                cwd + '/esp_rom/include',
+                cwd + '/esp_rom/include/esp32c6',   
+                cwd + '/esp_rom/esp32c6',                                
+                cwd + '/esp_hw_support/include/soc/esp32c6',
+                cwd + '/esp_hw_support/include',
+                cwd + '/esp_hw_support/include/soc',
+                cwd + '/esp_hw_support/port/esp32c6/private_include',                 		
+                cwd + '/esp_hw_support/port/include',
+                cwd + '/esp_hw_support/include/esp_private',            
+                cwd + '/esp_app_format/include', 
+                cwd + '/newlib/priv_include',
+                cwd + '/newlib/platform_include', 
+                cwd + '/esp_pm/include',               
+                cwd + '/esp_timer/include',
+                cwd + '/esp_timer/private_include',
+                cwd + '/esp_adc/private_include',
+                cwd + '/esp_adc/esp32c6/include',
+                cwd + '/esp_adc/include',
+                cwd + '/esp_adc',
+                cwd + '/esp_adc/interface',
+                cwd + '/nvs_flash/include',
+                cwd + '/nvs_flash/private_include',
+                cwd + '/ieee802154/include',
+                cwd + '/ieee802154/private_include',
+                cwd + '/ctp' ,
+                cwd + '/ctp/include' ,
+                cwd + '/esp_partition/include',
+                cwd + '/esp_phy/include',
+                cwd + '/esp_phy/include/esp_private',
+                cwd + '/esp_phy/esp32c6/include',
+                cwd + '/esp_coex/include',
+                cwd + '/esp_mm/include',
+                cwd + '/esp_mm/include/esp_private',
+                cwd + '/app_update/include'  
+]
+ 
+esp32c6_src = Split("""
+esp_app_format/esp_app_desc.c 
+esp_common/src/esp_err_to_name.c
+cxx/cxx_exception_stubs.cpp    
+app_update/esp_ota_ops.c  
+bootloader_support/src/esp32c6/bootloader_esp32c6.c
+bootloader_support/src/esp32c6/bootloader_soc.c
+bootloader_support/src/bootloader_init.c
+bootloader_support/src/bootloader_console.c 
+bootloader_support/src/bootloader_random_esp32c6.c
+bootloader_support/src/bootloader_mem.c
+bootloader_support/src/bootloader_common.c
+bootloader_support/src/bootloader_clock_init.c
+bootloader_support/src/bootloader_random.c
+bootloader_support/src/bootloader_common_loader.c
+bootloader_support/src/flash_partitions.c
+bootloader_support/bootloader_flash/src/bootloader_flash.c
+bootloader_support/src/flash_encrypt.c
+bootloader_support/src/secure_boot.c
+bootloader_support/src/bootloader_efuse.c
+bootloader_support/src/bootloader_utility.c
+bootloader_support/src/esp_image_format.c
+bootloader_support/bootloader_flash/src/bootloader_flash_config_esp32c6.c
+bootloader_support/bootloader_flash/src/flash_qio_mode.c
+bootloader_support/src/idf/bootloader_sha.c                                                                                            
+""")
+
+esp32c6_mbedtls_src = Split("""
+mbedtls/port/esp_mem.c
+mbedtls/port/esp_timing.c
+mbedtls/port/esp_hardware.c
+mbedtls/port/esp_unaligned.c
+mbedtls/port/crypto_shared_gdma/esp_crypto_shared_gdma.c
+mbedtls/port/aes/esp_aes_gcm.c
+mbedtls/port/aes/dma/esp_aes.c
+mbedtls/port/aes/dma/esp_aes_gdma_impl.c
+mbedtls/port/aes/esp_aes_common.c
+mbedtls/port/aes/esp_aes_xts.c
+mbedtls/port/sha/dma/esp_sha1.c
+mbedtls/port/sha/dma/esp_sha256.c
+mbedtls/port/sha/dma/esp_sha512.c
+mbedtls/port/sha/dma/esp_sha_gdma_impl.c
+mbedtls/port/sha/dma/sha.c
+mbedtls/port/sha/esp_sha.c
+mbedtls/port/md/esp_md.c
+mbedtls/port/esp32c6/bignum.c
+mbedtls/port/esp_bignum.c
+mbedtls/mbedtls/library/aes.c
+mbedtls/mbedtls/library/aesni.c
+mbedtls/mbedtls/library/aria.c
+mbedtls/mbedtls/library/asn1parse.c
+mbedtls/mbedtls/library/asn1write.c
+mbedtls/mbedtls/library/base64.c
+mbedtls/mbedtls/library/bignum.c
+mbedtls/mbedtls/library/camellia.c
+mbedtls/mbedtls/library/ccm.c
+mbedtls/mbedtls/library/chacha20.c
+mbedtls/mbedtls/library/chachapoly.c
+mbedtls/mbedtls/library/cipher.c
+mbedtls/mbedtls/library/cipher_wrap.c
+mbedtls/mbedtls/library/cmac.c
+mbedtls/mbedtls/library/constant_time.c
+mbedtls/mbedtls/library/ctr_drbg.c
+mbedtls/mbedtls/library/des.c
+mbedtls/mbedtls/library/dhm.c
+mbedtls/mbedtls/library/ecdh.c
+mbedtls/mbedtls/library/ecdsa.c
+mbedtls/mbedtls/library/ecjpake.c
+mbedtls/mbedtls/library/ecp.c
+mbedtls/mbedtls/library/ecp_curves.c
+mbedtls/mbedtls/library/entropy.c
+mbedtls/mbedtls/library/entropy_poll.c
+mbedtls/mbedtls/library/error.c
+mbedtls/mbedtls/library/gcm.c
+mbedtls/mbedtls/library/hkdf.c
+mbedtls/mbedtls/library/hmac_drbg.c
+mbedtls/mbedtls/library/md.c
+mbedtls/mbedtls/library/md5.c
+mbedtls/mbedtls/library/memory_buffer_alloc.c
+mbedtls/mbedtls/library/nist_kw.c
+mbedtls/mbedtls/library/oid.c
+mbedtls/mbedtls/library/padlock.c
+mbedtls/mbedtls/library/pem.c
+mbedtls/mbedtls/library/pk.c
+mbedtls/mbedtls/library/pk_wrap.c
+mbedtls/mbedtls/library/pkcs12.c
+mbedtls/mbedtls/library/pkcs5.c
+mbedtls/mbedtls/library/pkparse.c
+mbedtls/mbedtls/library/pkwrite.c
+mbedtls/mbedtls/library/platform.c
+mbedtls/mbedtls/library/platform_util.c
+mbedtls/mbedtls/library/poly1305.c
+mbedtls/mbedtls/library/psa_crypto.c
+mbedtls/mbedtls/library/psa_crypto_aead.c
+mbedtls/mbedtls/library/psa_crypto_cipher.c
+mbedtls/mbedtls/library/psa_crypto_client.c
+mbedtls/mbedtls/library/psa_crypto_driver_wrappers.c
+mbedtls/mbedtls/library/psa_crypto_ecp.c
+mbedtls/mbedtls/library/psa_crypto_hash.c
+mbedtls/mbedtls/library/psa_crypto_mac.c
+mbedtls/mbedtls/library/psa_crypto_rsa.c
+mbedtls/mbedtls/library/psa_crypto_se.c
+mbedtls/mbedtls/library/psa_crypto_slot_management.c
+mbedtls/mbedtls/library/psa_crypto_storage.c
+mbedtls/mbedtls/library/psa_its_file.c
+mbedtls/mbedtls/library/ripemd160.c
+mbedtls/mbedtls/library/rsa.c
+mbedtls/mbedtls/library/rsa_alt_helpers.c
+mbedtls/mbedtls/library/sha1.c
+mbedtls/mbedtls/library/sha256.c
+mbedtls/mbedtls/library/sha512.c
+mbedtls/mbedtls/library/ssl_cache.c
+mbedtls/mbedtls/library/ssl_ciphersuites.c
+mbedtls/mbedtls/library/ssl_client.c
+mbedtls/mbedtls/library/ssl_cookie.c
+mbedtls/mbedtls/library/ssl_debug_helpers_generated.c
+mbedtls/mbedtls/library/ssl_msg.c
+mbedtls/mbedtls/library/ssl_ticket.c
+mbedtls/mbedtls/library/ssl_tls.c
+mbedtls/mbedtls/library/ssl_tls12_client.c
+mbedtls/mbedtls/library/ssl_tls12_server.c
+mbedtls/mbedtls/library/ssl_tls13_client.c
+mbedtls/mbedtls/library/ssl_tls13_generic.c
+mbedtls/mbedtls/library/ssl_tls13_keys.c
+mbedtls/mbedtls/library/ssl_tls13_server.c
+mbedtls/mbedtls/library/threading.c
+mbedtls/mbedtls/library/timing.c
+mbedtls/mbedtls/library/version.c
+mbedtls/mbedtls/library/version_features.c
+mbedtls/mbedtls/library/x509.c
+mbedtls/mbedtls/library/x509_create.c
+mbedtls/mbedtls/library/x509_crl.c
+mbedtls/mbedtls/library/x509_crt.c
+mbedtls/mbedtls/library/x509_csr.c
+mbedtls/mbedtls/library/x509write_crt.c
+mbedtls/mbedtls/library/x509write_csr.c
+""")
+# mbedtls/mbedtls/library/alignment.c
+
+esp32c6_hal_src = Split("""
+hal/mpu_hal.c
+hal/efuse_hal.c
+hal/rtc_io_hal.c
+hal/esp32c6/efuse_hal.c
+hal/esp32c6/pmu_hal.c
+hal/esp32c6/modem_clock_hal.c
+hal/esp32c6/clk_tree_hal.c
+hal/mmu_hal.c
+hal/wdt_hal_iram.c
+hal/cache_hal.c
+hal/spi_hal_iram.c
+hal/timer_hal.c
+hal/timer_hal_iram.c
+hal/spi_slave_hal.c
+hal/spi_hal.c
+hal/spi_slave_hal_iram.c
+hal/ledc_hal.c
+hal/i2c_hal.c
+hal/gpio_hal.c
+hal/i2c_hal_iram.c
+hal/ledc_hal_iram.c
+hal/uart_hal_iram.c
+hal/uart_hal.c
+hal/spi_flash_encrypt_hal_iram.c
+hal/spi_flash_hal.c
+hal/sha_hal.c
+hal/systimer_hal.c
+hal/adc_oneshot_hal.c
+hal/rmt_hal.c
+hal/sdm_hal.c
+hal/adc_hal_common.c
+hal/spi_flash_hal_iram.c
+hal/ds_hal.c
+hal/twai_hal_iram.c
+hal/gdma_hal.c
+hal/twai_hal.c
+hal/brownout_hal.c
+hal/i2s_hal.c
+hal/spi_flash_hal_gpspi.c
+hal/adc_hal.c
+hal/aes_hal.c
+hal/hmac_hal.c
+hal/spi_slave_hd_hal.c
+hal/gdma_hal_top.c  
+hal/gdma_hal_ahb_v1.c 
+hal/esp32c6/pau_hal.c 
+hal/lp_timer_hal.c                                                                                            
+""")
+
+esp32c6_soc_src = Split(""" 
+soc/lldesc.c
+soc/dport_access_common.c
+soc/esp32c6/ledc_periph.c
+soc/esp32c6/i2c_periph.c
+soc/esp32c6/gpio_periph.c
+soc/esp32c6/interrupts.c
+soc/esp32c6/rtc_io_periph.c
+soc/esp32c6/spi_periph.c
+soc/esp32c6/uart_periph.c
+soc/esp32c6/timer_periph.c
+soc/esp32c6/gdma_periph.c
+soc/esp32c6/rmt_periph.c
+soc/esp32c6/temperature_sensor_periph.c
+soc/esp32c6/adc_periph.c
+soc/esp32c6/ieee802154_periph.c   
+""")
+
+esp32c6_esp_hw_support_src = Split("""
+esp_hw_support/esp_clk.c
+esp_hw_support/cpu.c                                   
+esp_hw_support/sleep_gpio.c
+esp_hw_support/periph_ctrl.c
+esp_hw_support/sleep_cpu_asm.S  
+esp_hw_support/regi2c_ctrl.c
+esp_hw_support/clk_ctrl_os.c  
+esp_hw_support/intr_alloc.c   
+esp_hw_support/mac_addr.c  
+esp_hw_support/modem_clock.c 
+esp_hw_support/sleep_modes.c 
+esp_hw_support/sleep_modem.c 
+esp_hw_support/sleep_console.c                                                                        
+esp_hw_support/sleep_event.c  
+esp_hw_support/adc_share_hw_ctrl.c
+esp_hw_support/mspi_timing_tuning.c 
+esp_hw_support/rtc_module.c                                                                                                                                                                                                                                                                                  
+esp_hw_support/port/esp_clk_tree_common.c
+esp_hw_support/port/esp32c6/esp_crypto_lock.c
+esp_hw_support/port/esp32c6/rtc_clk.c
+esp_hw_support/port/esp32c6/pmu_init.c
+esp_hw_support/port/esp32c6/pmu_param.c
+esp_hw_support/port/esp32c6/pmu_sleep.c                                   
+esp_hw_support/port/esp32c6/rtc_time.c
+esp_hw_support/port/esp32c6/esp_clk_tree.c
+esp_hw_support/port/esp32c6/systimer.c
+esp_hw_support/port/esp32c6/sar_periph_ctrl.c
+esp_hw_support/dma/gdma.c
+esp_hw_support/dma/async_memcpy_impl_gdma.c
+esp_hw_support/dma/esp_async_memcpy.c   
+esp_hw_support/sleep_cpu.c    
+esp_hw_support/sleep_clock.c  
+esp_hw_support/sleep_system_peripheral.c  
+esp_hw_support/sleep_retention.c   
+esp_hw_support/port/regdma_link.c   
+esp_hw_support/port/pau_regdma.c                                                                                                                                                                                                    
+""")
+
+esp32c6_esp_system_src = Split("""
+esp_system/startup.c 
+esp_system/panic.c
+esp_system/esp_err.c
+esp_system/esp_system.c 
+esp_system/port/panic_handler.c
+esp_system/port/cpu_start.c                               
+esp_system/port/arch/riscv/panic_arch.c                               
+esp_system/port/soc/esp32c6/clk.c
+esp_system/port/soc/esp32c6/system_internal.c
+esp_system/port/soc/esp32c6/cache_err_int.c
+esp_system/port/esp_system_chip.c
+esp_system/port/brownout.c  
+esp_system/port/soc/esp32c6/reset_reason.c                                                              
+""")
+
+esp32c6_esp_rom_src = Split("""
+esp_rom/patches/esp_rom_uart.c
+esp_rom/patches/esp_rom_systimer.c  
+esp_rom/patches/esp_rom_regi2c_esp32c6.c
+""")
+
+esp32c6_heap_src = Split("""
+heap/multi_heap.c
+heap/port/memory_layout_utils.c
+heap/port/esp32c6/memory_layout.c                                                  
+heap/tlsf/tlsf.c
+""")
+
+esp32c6_ctp_src = Split("""
+ctp/ctp.c
+ctp/ctp-temp-task.c
+ctp/ctp-forwarding-engine.c
+ctp/ctp-link-estimate.c
+ctp/ctp-routing-engine.c
+ctp/ctp-queue.c
+ctp/ctp-pool.c
+ctp/ctp-cache.c
+ctp/ctp-statistics.c
+""")
+
+esp32c6_newlib_src = Split("""
+newlib/heap.c
+newlib/assert.c
+newlib/locks.c
+newlib/pthread.c
+newlib/abort.c
+newlib/poll.c
+newlib/newlib_init.c
+newlib/termios.c
+newlib/random.c
+newlib/reent_init.c
+newlib/syscalls.c
+newlib/sysconf.c
+newlib/port/esp_time_impl.c
+newlib/realpath.c
+newlib/time.c
+newlib/stdatomic.c
+""")
+
+esp32c6_log_src = Split("""
+log/log.c
+log/log_freertos.c
+log/log_buffers.c
+""")
+ 
+esp32c6_driver_src = Split("""
+driver/gptimer/gptimer.c
+driver/gpio/rtc_io.c
+driver/gpio/gpio.c
+driver/uart/uart.c
+driver/ledc/ledc.c    
+driver/i2c/i2c.c    
+driver/spi/spi_bus_lock.c
+driver/spi/gpspi/spi_master.c
+driver/spi/gpspi/spi_common.c    
+driver/temperature_sensor/temperature_sensor.c   
+driver/rmt/rmt_common.c  
+driver/rmt/rmt_tx.c  
+driver/rmt/rmt_encoder.c                                                                                             
+""")
+
+esp32c6_riscv_src = Split("""
+riscv/vectors.S
+riscv/instruction_decode.c
+riscv/interrupt.c
+""")
+
+esp32c6_esp_timer_src = Split("""
+esp_timer/src/esp_timer.c
+esp_timer/src/ets_timer_legacy.c
+esp_timer/src/system_time.c
+esp_timer/src/esp_timer_impl_systimer.c
+""")
+
+esp32c6_esp_adc_src = Split("""
+esp_adc/adc_cali.c
+esp_adc/adc_cali_curve_fitting.c
+esp_adc/adc_common.c
+esp_adc/adc_filter.c
+esp_adc/adc_oneshot.c
+""")
+
+esp32c6_esp_pm_src = Split("""
+esp_pm/pm_locks.c                              
+esp_pm/pm_impl.c                             
+""")
+
+esp32c6_nvs_flash_src = Split("""
+nvs_flash/src/nvs_api.cpp
+nvs_flash/src/nvs_cxx_api.cpp  
+nvs_flash/src/nvs_handle_locked.cpp 
+nvs_flash/src/nvs_item_hash_list.cpp                                                                                                                      
+nvs_flash/src/nvs_partition_manager.cpp
+nvs_flash/src/nvs_partition.cpp
+nvs_flash/src/nvs_storage.cpp
+nvs_flash/src/nvs_handle_simple.cpp  
+nvs_flash/src/nvs_partition_lookup.cpp 
+nvs_flash/src/nvs_page.cpp
+nvs_flash/src/nvs_pagemanager.cpp   
+nvs_flash/src/nvs_types.cpp                                                                                                                                                                                    
+""")
+
+esp32c6_ieee802154_src = Split("""
+ieee802154/esp_ieee802154.c
+ieee802154/driver/esp_ieee802154_dev.c
+ieee802154/driver/esp_ieee802154_util.c
+ieee802154/driver/esp_ieee802154_frame.c 
+ieee802154/driver/esp_ieee802154_timer.c
+ieee802154/driver/esp_ieee802154_pib.c   
+ieee802154/driver/esp_ieee802154_sec.c
+ieee802154/driver/esp_ieee802154_ack.c                                                                                                                                                                                                                    
+""")
+
+esp32c6_efuse_src = Split("""
+efuse/src/esp_efuse_api.c
+efuse/src/esp_efuse_utility.c
+efuse/esp32c6/esp_efuse_table.c 
+efuse/esp32c6/esp_efuse_utility.c   
+efuse/esp32c6/esp_efuse_rtc_calib.c                                                                         
+""")
+
+esp32c6_esp_partition_src = Split("""
+esp_partition/partition_target.c
+esp_partition/partition.c
+""")
+
+esp32c6_esp_phy_src = Split("""
+esp_phy/src/phy_init.c
+esp_phy/src/phy_common.c  
+esp_phy/src/lib_printf.c   
+esp_phy/src/btbb_init.c
+esp_phy/src/phy_override.c
+esp_phy/esp32c6/phy_init_data.c
+esp_phy/lib/esp32c6/libphy.a
+esp_phy/lib/esp32c6/libbtbb.a
+""")
+
+esp32c6_spi_flash_src = Split("""
+spi_flash/esp_flash_api.c  
+spi_flash/flash_mmap.c
+spi_flash/cache_utils.c   
+spi_flash/esp_flash_spi_init.c  
+spi_flash/flash_ops.c   
+spi_flash/spi_flash_chip_drivers.c  
+spi_flash/spi_flash_os_func_app.c 
+spi_flash/spi_flash_os_func_noos.c                                 
+spi_flash/memspi_host_driver.c 
+spi_flash/flash_brownout_hook.c  
+spi_flash/spi_flash_chip_generic.c
+""")
+
+esp32c6_esp_mm_src = Split("""
+esp_mm/esp_mmu_map.c    
+esp_mm/port/esp32c6/ext_mem_layout.c
+""")
+
+esp32c6_pthread_src = Split("""
+pthread/pthread_cond_var.c 
+pthread/pthread.c  
+pthread/pthread_local_storage.c
+""")
+
+# --- 以下为 WiFi 模块专属定义 ---
+# WPA2-only trim (2026-11-18): WPA3-SAE / OWE / WPS / EAP enterprise
+# sources and macros are intentionally excluded; mesh is kept because
+# libnet80211 references mesh_sta_auth_expire_time.
+esp32c6_wifi_src = Split("""
+esp_wifi/esp32c6/rtesp_adapter.c
+esp_wifi/src/wifi_init.c
+esp_coex/lib/esp32c6/libcoexist.a
+esp_wifi/lib/esp32c6/libcore.a
+esp_wifi/lib/esp32c6/libmesh.a
+esp_wifi/lib/esp32c6/libnet80211.a
+esp_wifi/lib/esp32c6/libpp.a
+""")
+
+esp32c6_wpa_supplicant_src = Split("""
+wpa_supplicant/port/os_xtensa.c
+wpa_supplicant/port/eloop.c
+wpa_supplicant/src/ap/ap_config.c
+wpa_supplicant/src/ap/ieee802_1x.c
+wpa_supplicant/src/ap/ieee802_11.c
+wpa_supplicant/src/ap/wpa_auth.c
+wpa_supplicant/src/ap/wpa_auth_ie.c
+wpa_supplicant/src/ap/pmksa_cache_auth.c
+wpa_supplicant/src/ap/sta_info.c
+wpa_supplicant/src/common/wpa_common.c
+wpa_supplicant/src/utils/bitfield.c
+wpa_supplicant/src/crypto/aes-wrap.c
+wpa_supplicant/src/crypto/aes-unwrap.c
+wpa_supplicant/src/crypto/ccmp.c
+wpa_supplicant/src/crypto/aes-ccm.c
+wpa_supplicant/src/crypto/aes-siv.c
+wpa_supplicant/src/crypto/sha256-kdf.c
+wpa_supplicant/src/crypto/ccmp.c
+wpa_supplicant/src/crypto/crypto_ops.c
+wpa_supplicant/src/crypto/dh_group5.c
+wpa_supplicant/src/crypto/dh_groups.c
+wpa_supplicant/src/crypto/ms_funcs.c
+wpa_supplicant/src/crypto/sha1-tlsprf.c
+wpa_supplicant/src/crypto/sha256-tlsprf.c
+wpa_supplicant/src/crypto/sha384-tlsprf.c
+wpa_supplicant/src/crypto/sha256-prf.c
+wpa_supplicant/src/crypto/sha1-prf.c
+wpa_supplicant/src/crypto/sha384-prf.c
+wpa_supplicant/src/crypto/md4-internal.c
+wpa_supplicant/src/crypto/sha1-tprf.c
+wpa_supplicant/src/common/ieee802_11_common.c
+wpa_supplicant/src/rsn_supp/pmksa_cache.c
+wpa_supplicant/src/rsn_supp/wpa.c
+wpa_supplicant/src/rsn_supp/wpa_ie.c
+wpa_supplicant/src/utils/base64.c
+wpa_supplicant/src/utils/common.c
+wpa_supplicant/src/utils/ext_password.c
+wpa_supplicant/src/utils/uuid.c
+wpa_supplicant/src/utils/wpabuf.c
+wpa_supplicant/src/utils/wpa_debug.c
+wpa_supplicant/src/utils/json.c
+wpa_supplicant/esp_supplicant/src/esp_wpa_main.c
+wpa_supplicant/esp_supplicant/src/esp_common.c
+wpa_supplicant/esp_supplicant/src/esp_hostap.c
+wpa_supplicant/esp_supplicant/src/esp_wpas_glue.c
+wpa_supplicant/esp_supplicant/src/crypto/tls_mbedtls.c
+wpa_supplicant/esp_supplicant/src/crypto/crypto_mbedtls.c
+wpa_supplicant/esp_supplicant/src/crypto/crypto_mbedtls-bignum.c
+wpa_supplicant/esp_supplicant/src/crypto/crypto_mbedtls-rsa.c
+wpa_supplicant/esp_supplicant/src/crypto/crypto_mbedtls-ec.c
+wpa_supplicant/src/crypto/rc4.c
+wpa_supplicant/src/crypto/des-internal.c
+wpa_supplicant/src/crypto/aes-omac1.c
+wpa_supplicant/src/crypto/aes-unwrap.c
+""")
+
+esp32c6_esp_event_src = Split("""
+esp_event/esp_event.c
+esp_event/default_event_loop.c
+esp_event/esp_event_private.c
+""")
+
+esp32c6_freertos_src = Split("""
+esp_idf_libs/include/FreeRTOS/tasks.c
+esp_idf_libs/include/FreeRTOS/list.c
+esp_idf_libs/include/FreeRTOS/queue.c
+esp_idf_libs/include/FreeRTOS/timers.c
+esp_idf_libs/include/FreeRTOS/event_groups.c
+esp_idf_libs/include/FreeRTOS/portable/rt-thread/port.c
+""")
+
+esp32c6_esp_netif_src = Split("""
+esp_netif/esp_netif_objects.c
+esp_netif/esp_netif_handlers.c
+esp_netif/esp_netif_defaults.c
+esp_netif/lwip/esp_netif_lwip.c
+esp_netif/lwip/esp_netif_lwip_defaults.c
+esp_netif/loopback/esp_netif_loopback.c
+""")
+
+esp32c6_wifi_port_src = Split("""
+wifi_port/syscalls.c
+wifi_port/wifi_stub.c
+wifi_port/newlib_early_init.c
+wifi_port/net80211_glue.c
+wifi_port/posix_stubs.c
+""")
+
+# --- 组装逻辑 ---
+LIB_PATH = []
+LIB = []
+
+if GetDepend(['SOC_ESP32_C6']):
+    src += esp32c6_src
+    src += esp32c6_riscv_src
+    src += esp32c6_mbedtls_src
+    src += esp32c6_esp_system_src
+    src += esp32c6_hal_src
+    src += esp32c6_soc_src
+    src += esp32c6_esp_hw_support_src
+    src += esp32c6_esp_rom_src
+    src += esp32c6_heap_src
+    src += esp32c6_ctp_src 
+    src += esp32c6_newlib_src
+    src += esp32c6_log_src
+    src += esp32c6_driver_src
+    src += esp32c6_esp_timer_src
+    src += esp32c6_esp_adc_src
+    src += esp32c6_esp_pm_src
+    src += esp32c6_nvs_flash_src
+    src += esp32c6_ieee802154_src
+    src += esp32c6_efuse_src
+    src += esp32c6_esp_phy_src
+    src += esp32c6_esp_partition_src
+    src += esp32c6_spi_flash_src
+    src += esp32c6_esp_mm_src
+    src += esp32c6_pthread_src
+    path += esp32c6_path
+    
+    CPPDEFINES = [ 
+        'IDF_VER=\\"999\\"', 
+        'PROJECT_VER=\\"999\\"' ,
+        '_GNU_SOURCE' , 
+        'MULTI_HEAP_FREERTOS', 
+        'ESP_PLATFORM=1', 
+        'IDF_TARGET=esp32c6', 
+        '_POSIX_READER_WRITER_LOCKS' , 
+        'PROJECT_NAME=\\"rtthread\\"' , 
+        'MBEDTLS_CONFIG_FILE=\\"mbedtls/esp_config.h\\"'
+    ]
+
+    LIB_PATH += [cwd + '/esp_phy/lib/esp32c6']
+    LIB += ['phy', 'btbb']
+
+    src += esp32c6_wifi_src
+    src += esp32c6_wpa_supplicant_src
+    src += esp32c6_esp_event_src
+    src += esp32c6_freertos_src
+    src += esp32c6_wifi_port_src
+
+    # src += esp32c6_esp_netif_src
+
+    path += [
+            rtt_root + '/components/net/lwip/lwip-2.1.2/src/include',
+            rtt_root + '/components/net/lwip/lwip-2.1.2/src/include/ipv4',
+            rtt_root + '/components/net/lwip/lwip-2.1.2/ports',
+            rtt_root + '/components/net/lwip/port',        # lwipopts.h 所在
+            rtt_root + '/components/net/lwip/port/arch',   # arch/cc.h、arch/sys_arch.h 所在
+            rtt_root + '/components/net/netdev/include',
+            rtt_root + '/components/net/sal/include',
+            cwd + '/esp_idf_libs/include/FreeRTOS',
+            cwd + '/esp_idf_libs/include/FreeRTOS/include',      
+            cwd + '/esp_idf_libs/include/FreeRTOS/include/freertos', 
+            cwd + '/esp_idf_libs/include/FreeRTOS/portable',
+            cwd + '/freertos/port/riscv/include',
+            cwd + '/esp_wifi/include',
+            cwd + '/esp_wifi/src',
+            cwd + '/esp_wifi/private_include',
+            cwd + '/esp_event/include',
+            cwd + '/esp_event/private_include',
+            cwd + '/nvs_flash/include',
+            cwd + '/nvs_flash/private_include',
+            cwd + '/wifi_port/include',
+            cwd + '/esp_netif/include',
+            cwd + '/esp_netif/private_include',
+            cwd + '/esp_netif/lwip',   # 内部头文件引用
+            cwd + '/lwip/include/apps',
+            cwd + '/lwip/port/include',
+            cwd + '/lwip/port/freertos/include',   # arch/sys_arch.h 所在（ESP-IDF lwip port 标准结构）
+
+    ]
+
+    CPPDEFINES += [
+            'ESPRESSIF_USE', 'ESP_PLATFORM', 'CONFIG_CRYPTO_MBEDTLS', 'CONFIG_ECC', 
+            'CONFIG_IEEE80211W', 'CONFIG_NO_RADIUS', 
+            'CONFIG_SHA256',
+            'ESP32_WORKAROUND',
+            'ESP_SUPPLICANT', 'UNITY_INCLUDE_CONFIG_H', 'USE_WPA2_TASK', 
+            '__ets__', 'ESP_PLATFORM', 'CONFIG_ESP_NETIF_NO_LOOPBACK',
+            'CONFIG_LWIP_NO_PPP', 'CONFIG_ESP_NETIF_IPV6_DISABLED',
+            'CONFIG_ESP_WIFI_ENABLED', 'CONFIG_ESP32C6_WIFI_SUPPORT',
+            'CONFIG_WIFI_DRIVER_ENABLE', 'CONFIG_WPA_SMALL_ENTROPY',
+    ]
+        
+    LIB_PATH.append(cwd + '/esp_wifi/lib/esp32c6/')
+
+    LIB += ['core', 'net80211', 'pp', 'mesh']
+
+group = DefineGroup('esp-idf', src, depend = ['PKG_USING_ESP_IDF'], CPPPATH = path, LIBS = LIB, LIBPATH = LIB_PATH, CPPDEFINES = CPPDEFINES)
+
+Return('group')

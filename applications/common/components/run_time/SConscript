@@ -1,0 +1,16 @@
+# run_time 组件 —— 延时与毫秒计时
+#
+# 装配：define PKG_RUN_TIME。
+# 依赖：零（只用内核 rt_thread_mdelay / rt_tick_get）。
+# 单独成组件的意义：让"系统里所有时间点"可以 grep 出来，
+# 而不是散落在 20 个文件里的裸 rt_thread_mdelay(200)。
+
+from building import *
+
+cwd     = GetCurrentDir()
+src     = ['run_time.c']
+CPPPATH = [cwd, cwd + '/../../iface']
+
+group = DefineGroup('run_time', src, depend=['PKG_RUN_TIME'], CPPPATH=CPPPATH)
+
+Return('group')

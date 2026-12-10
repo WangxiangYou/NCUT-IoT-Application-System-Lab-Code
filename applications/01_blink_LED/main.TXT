@@ -1,0 +1,92 @@
+/*
+ * Copyright (c) 2021-2022, RT-Thread Development Team
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Change Logs:
+ * Date           Author       Notes
+ * 2022-04-24     supperthomas first version
+ * 2022-06-02     supperthomas fix version
+ */
+
+#include <rtthread.h>
+#include <rtdevice.h>
+#include "drv_uart.h"
+#include <board.h>
+
+static rt_thread_t tid1 = RT_NULL;
+static rt_thread_t tid2 = RT_NULL;
+
+#define THREAD_PRIORITY 10
+#define THREAD_STACK_SIZE 512
+#define THREAD_TIMESLICE 5
+
+/* 线程入口1 */
+static void thread1_entry(void *parameter)
+{
+     while (1)
+    {
+        rt_kprintf("Hello!RT-THREAD!\r\n");
+        rt_thread_mdelay(1000);
+        rt_pin_write(RT_BSP_LED_PIN, PIN_HIGH);
+        rt_thread_mdelay(500);
+        rt_pin_write(RT_BSP_LED_PIN, PIN_LOW);
+        rt_thread_mdelay(500);
+    }
+    
+}
+/* 线程入口2 */
+static void thread2_entry(void *parameter)
+{
+    const struct rt_uart_ops *serial_ops = _serial.ops;
+    while (1)
+    {
+        if (serial_ops && serial_ops->putc)
+        {
+            serial_ops->putc(&_serial, 'E');
+        }
+        rt_thread_mdelay(500);
+    }
+}
+
+int main(void)
+{
+     rt_pin_mode(RT_BSP_LED_PIN, PIN_MODE_OUTPUT);
+    /* 创建线程 1 */
+    tid1 = rt_thread_create("thread1",
+                            thread1_entry,
+                            RT_NULL,
+                            THREAD_STACK_SIZE,
+                            THREAD_PRIORITY, THREAD_TIMESLICE);
+    if (tid1 != RT_NULL)
+        rt_thread_startup(tid1);
+
+    /* 创建线程 2 */
+    tid2 = rt_thread_create("thread2",
+                            thread2_entry,
+                            RT_NULL,
+                            THREAD_STACK_SIZE,
+                            THREAD_PRIORITY, THREAD_TIMESLICE);
+    if (tid2 != RT_NULL)
+        rt_thread_startup(tid2);
+
+    return 0;
+}
+
+// int main(void)
+// {
+//     rt_kprintf("Hello!RT-THREAD!\r\n");
+//     const struct rt_uart_ops *serial_ops = _serial.ops;
+//     rt_pin_mode(RT_BSP_LED_PIN, PIN_MODE_OUTPUT);
+//     while (1)
+//     {
+//         if (serial_ops && serial_ops->putc)
+//         {
+//             serial_ops->putc(&_serial, 'E');
+//         }
+//         rt_pin_write(RT_BSP_LED_PIN, PIN_HIGH);
+//         rt_thread_mdelay(500);
+//         rt_pin_write(RT_BSP_LED_PIN, PIN_LOW);
+//         rt_thread_mdelay(500);
+//     }
+// }

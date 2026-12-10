@@ -1,0 +1,21 @@
+# net_sta 组件 —— STA 网络设备（关联 + DHCP + ARP）
+#
+# 装配：清单写 net_sta。同时必须写：
+#   net_port  —— 帧分发与 TX（未装配则链接报 sta_netif_rx 未定义）
+#   run_task  —— worker 线程
+#   run_time  —— run_ms / run_elapsed / run_delay_ms
+#   run_log   —— 日志
+#
+# 互斥：不能与 net_ap 同时出现（装配器会直接终止构建并报错）。
+# 依赖底层 rt_wlan 官方框架；esp_wifi 私有 API（省电/RSSI/MAC）只出现在
+# net_port.c 与 net_sta.c 内部，接口层不引用任何 esp_ 类型。
+
+from building import *
+
+cwd     = GetCurrentDir()
+src     = ['net_sta.c']
+CPPPATH = [cwd, cwd + '/../../iface', cwd + '/../net_port']
+
+group = DefineGroup('net_sta', src, depend=['PKG_NET_STA'], CPPPATH=CPPPATH)
+
+Return('group')
