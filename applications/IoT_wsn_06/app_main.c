@@ -28,8 +28,8 @@
 #include "indicator_status.h"
 
 /* ====== 应用配置 ====== */
-#define APP_WIFI_SSID       "word_phone"
-#define APP_WIFI_PASSWORD   "ygq20050228"
+#define APP_WIFI_SSID       ""
+#define APP_WIFI_PASSWORD   ""
 
 /* ThingsPanel 本地 broker（电脑连手机热点后的地址，与板子同网段）。
  * 私网地址由 DHCP 分配，电脑重连后可能变化，改这一行即可。 */
