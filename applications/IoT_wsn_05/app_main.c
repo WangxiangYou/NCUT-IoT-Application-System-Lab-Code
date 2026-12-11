@@ -22,8 +22,8 @@
 #include "ac_codes.h"       /* 格力空调红外码表（含 static 定义，全固件仅本文件包含） */
 
 /* ====== 本固件的配置（应用级事实，不属于任何组件） ====== */
-#define APP_WIFI_SSID       "word_phone"
-#define APP_WIFI_PASSWORD   "ygq20050228"
+#define APP_WIFI_SSID       ""
+#define APP_WIFI_PASSWORD   ""
 
 /* ThingsCloud：gz-5-mqtt.iot-api.com -> 106.55.150.237 -> 0x6A3796ED
  * （2026-11-21 nslookup 交叉验证；IP 可能变化，失败 3 次会打印提示） */
