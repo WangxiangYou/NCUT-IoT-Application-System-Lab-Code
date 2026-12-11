@@ -38,8 +38,8 @@
 #include "indicator_status.h"
 
 /* ====== 应用配置（沿用 Proj，不改任何协议常量） ====== */
-#define APP_WIFI_SSID       "word_phone"
-#define APP_WIFI_PASSWORD   "ygq20050228"
+#define APP_WIFI_SSID       ""
+#define APP_WIFI_PASSWORD   ""
 
 #define APP_MQTT_IP         0x0AD0A846u   /* 10.208.168.70 */
 #define APP_MQTT_PORT       1883u
